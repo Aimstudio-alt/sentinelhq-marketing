@@ -81,10 +81,10 @@
   }
 
   /* ---------- Booking calendar ----------
-     Same availability as the previous site: UK time whatever the visitor's timezone, weekdays from
-     tomorrow up to 45 days ahead, calls on the hour at 10, 11, 12, 14, 15 and 16, with the same
-     fully booked days and taken times, plus England bank holidays closed. /api/book/ enforces the
-     hard rules (weekday, 10:00 to 16:00 UK time, in the future, within 120 days). */
+     UK time whatever the visitor's timezone: every weekday from tomorrow up to 45 days ahead, except
+     England bank holidays, with calls on the hour at 10, 11, 12, 14, 15 and 16. There is no live
+     availability feed, so nothing else is shown as unavailable. /api/book/ enforces the hard rules
+     (weekday, 10:00 to 16:00 UK time, in the future, within 120 days). */
   var cal = document.getElementById("cal");
   if (cal) {
     var monthEl = document.getElementById("cal-month"), timesEl = document.getElementById("times"),
@@ -116,11 +116,10 @@
     var avail = {}, lastMonth = { y: today.y, m: today.m };
     for (var i = 1; i <= DAYS_AHEAD; i++) {
       var day = new Date(Date.UTC(today.y, today.m, today.d + i, 12)), dow = day.getUTCDay();
-      if (dow === 0 || dow === 6 || (i * 3) % 7 === 0) continue; // weekdays; some days fully booked
+      if (dow === 0 || dow === 6) continue; // weekdays only
       var y = day.getUTCFullYear(), m = day.getUTCMonth(), d = day.getUTCDate();
       if (CLOSED.indexOf(key(y, m, d)) >= 0) continue;
-      var hours = HOURS.filter(function (h, idx) { return (i + idx) % 4 !== 0; }); // some times taken
-      avail[key(y, m, d)] = { y: y, m: m, d: d, hours: hours };
+      avail[key(y, m, d)] = { y: y, m: m, d: d, hours: HOURS.slice() };
       lastMonth = { y: y, m: m };
     }
     var view = { y: today.y, m: today.m }, picked = null;

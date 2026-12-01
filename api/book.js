@@ -7,7 +7,7 @@
 
 const FROM = "SentinelHQ <noreply@sentinelhq.co.uk>";
 const TO = process.env.BOOKING_TO || "hello@sentinelhq.co.uk";
-const PRODUCTS = ["", "ClubSentinel", "CountyConsent", "SportConsent", "ReferenceSentinel", "CareSentinel", "OutreachSentinel", "Not sure yet"];
+const PRODUCTS = ["", "ClubSentinel", "CountyConsent", "SportConsent", "ReferenceSentinel", "CareSentinel", "OutreachSentinel", "GolfSentinel", "Not sure yet"];
 const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 const PHONE_RE = /^[+()\d\s.-]{7,25}$/;
 
