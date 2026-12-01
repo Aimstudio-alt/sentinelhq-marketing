@@ -71,7 +71,7 @@
       if (bad) { setStatus(status, "Please fill in your name, club, role and a valid email.", "err"); bad.focus(); return; }
       var btn = interest.querySelector("button[type=submit]");
       btn.disabled = true; setStatus(status, "Sending…");
-      post("/api/interest", formData(interest)).then(function () {
+      post("/api/interest/", formData(interest)).then(function () {
         interest.reset();
         setStatus(status, "Thanks, you're on the list. We'll be in touch about GolfSentinel.", "ok");
       }).catch(function () {
