@@ -1,0 +1,170 @@
+// Shared code for The Borders Cup 2027 (private trip page at /trips/selkirk-2027/).
+// Used by api/trip.js (the page's list and reply form) and api/trip-admin.js (the admin list).
+//
+// Replies: one private JSON file in Vercel Blob (TRIP_BLOB_PATH), keyed by email address, with the
+// same fields as the original trip-interest.json. A second reply from the same email replaces the
+// first. Seeded once from the handover's trip-master.csv (scripts/trip-seed.mjs).
+// Deposits: read-only from Stripe. The paid list is the completed Checkout Sessions of the
+// existing Payment Link, matched to replies by email. Nothing is written to Stripe.
+//
+// Env: BLOB_READ_WRITE_TOKEN (Blob store), STRIPE_TRIP_READ_KEY (restricted key: Checkout Sessions Read + PaymentIntents Read),
+//      TRIP_PASSCODE, TRIP_ADMIN_PASSWORD, RESEND_API_KEY.
+//      TRIP_STORE_FILE (local testing only): use this JSON file instead of Blob.
+
+import fs from "node:fs/promises";
+import crypto from "node:crypto";
+
+export const TRIP = {
+  title: "The Borders Cup 2027",
+  path: "/trips/selkirk-2027/",
+  site: "https://sentinelhq.co.uk",
+  venue: "Woll Golf Course, New Woll Estate",
+  groupMax: 16,
+  open: true,
+  depositUrl: "https://buy.stripe.com/00w14n4lY7At3hU3cj33W04",
+  paymentLink: "plink_1UiBY4DAZVfNpWtoYt9r7ID0",
+  organiser: "hello@sentinelhq.co.uk",
+};
+export const TRIP_BLOB_PATH = "trips/selkirk-2027/signups.json";
+
+export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+// Constant-time compare, so the passcode and admin password can't be guessed a character at a time.
+export function same(a, b) {
+  const x = crypto.createHash("sha256").update(String(a ?? "")).digest();
+  const y = crypto.createHash("sha256").update(String(b ?? "")).digest();
+  return crypto.timingSafeEqual(x, y) && String(a ?? "") !== "";
+}
+
+export const passcodeOk = (given) => !!process.env.TRIP_PASSCODE && same(String(given ?? "").trim().toLowerCase(), process.env.TRIP_PASSCODE.trim().toLowerCase());
+
+/* ── Replies ─────────────────────────────────────────── */
+
+// Returns { all, etag }: all is { email: reply }, etag is null when the file doesn't exist yet.
+export async function loadReplies() {
+  if (process.env.TRIP_STORE_FILE) {
+    try { return { all: JSON.parse(await fs.readFile(process.env.TRIP_STORE_FILE, "utf8")), etag: "local" }; }
+    catch (e) { if (e.code === "ENOENT") return { all: {}, etag: null }; throw e; }
+  }
+  const { get } = await import("@vercel/blob");
+  const r = await get(TRIP_BLOB_PATH, { access: "private", useCache: false });
+  if (!r) return { all: {}, etag: null };
+  return { all: JSON.parse(await new Response(r.stream).text()), etag: r.blob.etag };
+}
+
+// Writes only if the file hasn't changed since it was read (etag), so two replies at once can't
+// overwrite each other. Throws BlobPreconditionFailedError if it has; the caller retries.
+export async function saveReplies(all, etag) {
+  const body = JSON.stringify(all, null, 2);
+  if (process.env.TRIP_STORE_FILE) return fs.writeFile(process.env.TRIP_STORE_FILE, body);
+  const { put } = await import("@vercel/blob");
+  await put(TRIP_BLOB_PATH, body, {
+    access: "private", contentType: "application/json", addRandomSuffix: false, cacheControlMaxAge: 60,
+    ...(etag ? { ifMatch: etag } : { allowOverwrite: false }),
+  });
+}
+
+/* Replies in the order they came in (seq, then date). */
+export const ordered = (all) => Object.values(all).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0) || String(a.date).localeCompare(String(b.date)));
+export const isGoing = (r) => r.going ?? true;
+
+/* ── Deposits (Stripe, read only) ────────────────────── */
+
+let paidCache = { at: 0, data: null };
+
+// Every completed, paid Checkout Session of the deposit Payment Link: [{ email, name, phone, amount, paidAt, session, paymentIntent }].
+export async function loadDeposits({ fresh = false } = {}) {
+  if (!fresh && paidCache.data && Date.now() - paidCache.at < 60_000) return paidCache.data;
+  const key = process.env.STRIPE_TRIP_READ_KEY;
+  if (!key) throw new Error("STRIPE_TRIP_READ_KEY is not set");
+  const out = [];
+  let after = "";
+  for (let page = 0; page < 20; page++) {
+    // payment_intent is expanded for the time the payment went through (the session's own time is when checkout opened)
+    const q = new URLSearchParams({ payment_link: TRIP.paymentLink, status: "complete", limit: "100", "expand[]": "data.payment_intent" });
+    if (after) q.set("starting_after", after);
+    const res = await fetch(`https://api.stripe.com/v1/checkout/sessions?${q}`, { headers: { Authorization: `Bearer ${key}` } });
+    if (!res.ok) throw new Error(`Stripe ${res.status}: ${await res.text()}`);
+    const json = await res.json();
+    for (const s of json.data) {
+      if (s.payment_status !== "paid") continue;
+      const d = s.customer_details || {};
+      const pi = s.payment_intent && typeof s.payment_intent === "object" ? s.payment_intent : null;
+      out.push({
+        email: String(d.email || "").toLowerCase(), name: d.name || "", phone: d.phone || "",
+        amount: (s.amount_total || 0) / 100, paidAt: new Date((pi?.created || s.created) * 1000).toISOString(),
+        session: s.id, paymentIntent: pi?.id || s.payment_intent || "",
+      });
+    }
+    if (!json.has_more || !json.data.length) break;
+    after = json.data[json.data.length - 1].id;
+  }
+  out.sort((a, b) => a.paidAt.localeCompare(b.paidAt));
+  paidCache = { at: Date.now(), data: out };
+  return out;
+}
+
+/* Replies with their deposit attached (matched by email), plus any payments that match no reply. */
+export function merge(all, deposits) {
+  const byEmail = new Map();
+  for (const d of deposits) if (!byEmail.has(d.email)) byEmail.set(d.email, d);
+  const rows = ordered(all).map((r) => ({ ...r, deposit: byEmail.get(String(r.email).toLowerCase()) || null }));
+  const known = new Set(rows.map((r) => String(r.email).toLowerCase()));
+  return { rows, unmatched: deposits.filter((d) => !known.has(d.email)) };
+}
+
+export const depositUrl = (email = "") => (email ? `${TRIP.depositUrl}?${new URLSearchParams({ prefilled_email: email })}` : TRIP.depositUrl);
+
+/* ── Emails (Resend) ─────────────────────────────────── */
+
+const FROM = "The Borders Cup 2027 <noreply@sentinelhq.co.uk>";
+const wrap = (inner) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#24211e;max-width:560px;">${inner}</div>`;
+const table = (rows) => `<table style="border-collapse:collapse;font-size:14px;width:100%">${Object.entries(rows)
+  .map(([k, v]) => `<tr><td style="padding:6px 12px 6px 0;color:#56616D;width:140px;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;white-space:pre-wrap">${esc(v || "Not given")}</td></tr>`)
+  .join("")}</table>`;
+
+async function send(payload) {
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
+}
+
+/* Email the organiser, and send the golfer a confirmation (replies go to the organiser). As trip_notify on the old site. */
+export async function notify(r, place, updated) {
+  const url = TRIP.site + TRIP.path;
+  const going = isGoing(r);
+  const reserve = going && place > TRIP.groupMax;
+  let subject, intro, rows;
+  if (going) {
+    subject = (updated ? "Scotland trip: updated reply from " : "Scotland trip: ") + r.name + (updated ? "" : " is interested");
+    intro = `${esc(r.name)}${updated ? " has updated their reply and is interested" : " has said they're interested"} in ${esc(TRIP.title)}. That makes <strong>${place}</strong> interested${reserve ? " (reserve list)" : ""}.`;
+    rows = { Name: r.name, Email: r.email, Phone: r.phone, "Sharing with": r.share_with, Notes: r.notes };
+  } else {
+    subject = `Scotland trip: ${r.name} can't go`;
+    intro = `${esc(r.name)} has said they can't go on ${esc(TRIP.title)}${updated ? " (this replaces their earlier reply)" : ""}.`;
+    rows = { Name: r.name, Email: r.email, Notes: r.notes };
+  }
+  const toOrganiser = send({
+    from: FROM, to: [TRIP.organiser], reply_to: r.email, subject,
+    html: wrap(`<p>${intro}</p>${table(rows)}<p><a href="${esc(url)}admin/">See all the replies</a></p>`),
+  });
+  const body = going
+    ? `<p>Thanks for letting us know you're interested in <strong>${esc(TRIP.title)}</strong> at ${esc(TRIP.venue)}.${reserve ? ` The group is already at ${TRIP.groupMax}, so you're on the reserve list for now.` : ""}</p>`
+      + (!reserve
+        ? `<p>To secure your place, please pay your £50 deposit online: <a href="${esc(depositUrl(r.email))}">pay your deposit</a>. Places go to the first ${TRIP.groupMax} golfers who pay.</p>`
+        : "<p>This is only an expression of interest, not a booking. We'll be in touch with the remaining details and how to pay the deposit.</p>")
+    : `<p>Thanks for letting us know you can't make <strong>${esc(TRIP.title)}</strong>. We're sorry you'll miss it.</p>`
+      + "<p>If things change and you'd like to come after all, you can reply again on the trip page.</p>";
+  const toGolfer = send({
+    from: FROM, to: [r.email], reply_to: TRIP.organiser,
+    subject: (going ? "Thanks for your interest: " : "Thanks for letting us know: ") + TRIP.title,
+    html: wrap(`<p>Hi ${esc(String(r.name).split(" ")[0])},</p>${body}`
+      + `<p>If anything changes, just reply to this email. You can see the trip details at <a href="${esc(url)}">${esc(url)}</a>.</p>`
+      + `<p>${esc(TRIP.title)}</p>`),
+  });
+  const results = await Promise.allSettled([toOrganiser, toGolfer]);
+  for (const x of results) if (x.status === "rejected") console.error("trip email failed:", x.reason);
+}
