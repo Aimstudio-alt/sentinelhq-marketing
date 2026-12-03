@@ -7,6 +7,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 
 const OUT = "dist";
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -24,6 +25,10 @@ for (const f of files.filter((f) => f.endsWith(".html"))) {
   const h1 = (html.match(/<h1\b/g) || []).length;
   if (h1 !== 1) errors.push(`${f}: ${h1} <h1> elements`);
   if (/CLAUDE CODE: (paste|carry|replace everything)/.test(html)) errors.push(`${f}: unfilled CLAUDE CODE gap`);
+  // Inline scripts must parse (a stray apostrophe in a quoted string breaks the whole page).
+  for (const [, js] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+    try { new vm.Script(js); } catch (e) { errors.push(`${f}: inline script doesn't parse: ${e.message}`); }
+  }
   for (const [tag] of html.matchAll(/<img\b[^>]*>/g)) {
     const src = (tag.match(/\ssrc="([^"]+)"/) || [])[1] || "";
     if (!/\swidth="\d+"/.test(tag) || !/\sheight="\d+"/.test(tag)) errors.push(`${f}: img without width/height: ${src}`);

@@ -414,7 +414,7 @@
         if (!d.going) html += "<p>Thanks for letting us know you can't go" + (d.updated ? ". We've updated your earlier reply" : "") + ". If things change, you can reply again here.</p>";
         else if (d.updated) html += "<p>We've updated your earlier reply.</p>";
         else if (d.reserve) html += "<p>The group is already at " + GROUP_MAX + ", so you're on the reserve list for now. Places often come up, and we'll be in touch.</p>";
-        else html += '<p>Your interest has been registered. To secure your place, please pay your £50 deposit now.</p><p><a href="' + esc(d.depositUrl) + '" class="btn-cta">Pay your £50 deposit</a></p>';
+        else html += '<p>Your interest has been registered. When you&#39;re ready, you can secure your place by paying your £50 deposit.</p><p><a href="' + esc(d.depositUrl) + '" class="btn-cta">Pay your £50 deposit</a></p>';
         html += "<p>A confirmation is on its way to <strong>" + esc(d.email) + "</strong>.</p>";
         form.hidden = true; $("result").innerHTML = html; $("result").hidden = false;
         if (d.email) $("deposit-link").href = "https://buy.stripe.com/00w14n4lY7At3hU3cj33W04?prefilled_email=" + encodeURIComponent(d.email);

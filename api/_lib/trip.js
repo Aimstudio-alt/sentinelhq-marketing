@@ -155,7 +155,7 @@ export async function notify(r, place, updated) {
   const body = going
     ? `<p>Thanks for letting us know you're interested in <strong>${esc(TRIP.title)}</strong> at ${esc(TRIP.venue)}.${reserve ? ` The group is already at ${TRIP.groupMax}, so you're on the reserve list for now.` : ""}</p>`
       + (!reserve
-        ? `<p>To secure your place, please pay your £50 deposit online: <a href="${esc(depositUrl(r.email))}">pay your deposit</a>.</p>`
+        ? `<p>When you're ready, you can secure your place by paying your £50 deposit online: <a href="${esc(depositUrl(r.email))}">pay your deposit</a>.</p>`
         : "<p>This is only an expression of interest, not a booking. We'll be in touch with the remaining details and how to pay the deposit.</p>")
     : `<p>Thanks for letting us know you can't make <strong>${esc(TRIP.title)}</strong>. We're sorry you'll miss it.</p>`
       + "<p>If things change and you'd like to come after all, you can reply again on the trip page.</p>";
