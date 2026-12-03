@@ -4,7 +4,6 @@
   "description": "sentinelhq.co.uk marketing site",
   "scripts": {
     "build": "node build.mjs",
-    "og-image": "node scripts/og-image.mjs",
     "icons": "node scripts/icons.mjs"
   },
   "repository": {
