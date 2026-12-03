@@ -8,7 +8,7 @@
 // existing Payment Link, matched to replies by email. Nothing is written to Stripe.
 //
 // Env: BLOB_READ_WRITE_TOKEN (Blob store), STRIPE_TRIP_READ_KEY (restricted key: Checkout Sessions Read + PaymentIntents Read),
-//      TRIP_PASSCODE, TRIP_ADMIN_PASSWORD, RESEND_API_KEY.
+//      TRIP_ADMIN_PASSWORD, RESEND_API_KEY.
 //      TRIP_STORE_FILE (local testing only): use this JSON file instead of Blob.
 
 import fs from "node:fs/promises";
@@ -29,14 +29,12 @@ export const TRIP_BLOB_PATH = "trips/selkirk-2027/signups.json";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-// Constant-time compare, so the passcode and admin password can't be guessed a character at a time.
+// Constant-time compare, so the admin password can't be guessed a character at a time.
 export function same(a, b) {
   const x = crypto.createHash("sha256").update(String(a ?? "")).digest();
   const y = crypto.createHash("sha256").update(String(b ?? "")).digest();
   return crypto.timingSafeEqual(x, y) && String(a ?? "") !== "";
 }
-
-export const passcodeOk = (given) => !!process.env.TRIP_PASSCODE && same(String(given ?? "").trim().toLowerCase(), process.env.TRIP_PASSCODE.trim().toLowerCase());
 
 /* ── Replies ─────────────────────────────────────────── */
 
@@ -154,7 +152,7 @@ export async function notify(r, place, updated) {
   const body = going
     ? `<p>Thanks for letting us know you're interested in <strong>${esc(TRIP.title)}</strong> at ${esc(TRIP.venue)}.${reserve ? ` The group is already at ${TRIP.groupMax}, so you're on the reserve list for now.` : ""}</p>`
       + (!reserve
-        ? `<p>To secure your place, please pay your £50 deposit online: <a href="${esc(depositUrl(r.email))}">pay your deposit</a>. Places go to the first ${TRIP.groupMax} golfers who pay.</p>`
+        ? `<p>To secure your place, please pay your £50 deposit online: <a href="${esc(depositUrl(r.email))}">pay your deposit</a>.</p>`
         : "<p>This is only an expression of interest, not a booking. We'll be in touch with the remaining details and how to pay the deposit.</p>")
     : `<p>Thanks for letting us know you can't make <strong>${esc(TRIP.title)}</strong>. We're sorry you'll miss it.</p>`
       + "<p>If things change and you'd like to come after all, you can reply again on the trip page.</p>";

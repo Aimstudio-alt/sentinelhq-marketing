@@ -1,11 +1,11 @@
-// /api/trip: the private trip page's data (/trips/selkirk-2027/). Everything needs the passcode.
-//   GET  (header X-Trip-Passcode): who's interested so far, in reply order, with deposit status.
+// /api/trip: the private trip page's data (/trips/selkirk-2027/).
+//   GET: who's interested so far, in reply order, with deposit status.
 //        Names only for golfers who agreed to show them; the rest are counted.
 //   POST (JSON): the "I'm interested / can't go" form. One reply per email (a second replaces the
 //        first), saved to Blob, then the organiser and the golfer are emailed.
 // See api/_lib/trip.js for storage, Stripe and env.
 
-import { TRIP, passcodeOk, loadReplies, saveReplies, ordered, isGoing, loadDeposits, merge, depositUrl, notify } from "./_lib/trip.js";
+import { TRIP, loadReplies, saveReplies, ordered, isGoing, loadDeposits, merge, depositUrl, notify } from "./_lib/trip.js";
 
 // Someone else saved between our read and write (the Blob error's .name is plain "Error", so check the class).
 const isConflict = async (e) => e instanceof (await import("@vercel/blob")).BlobPreconditionFailedError;
@@ -55,7 +55,6 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
   if (req.method === "GET") {
-    if (!passcodeOk(req.headers["x-trip-passcode"])) return res.status(401).json({ error: "That passcode isn't right. Please check your invitation." });
     try {
       const { all } = await loadReplies();
       let deposits = null;
@@ -73,7 +72,6 @@ export default async function handler(req, res) {
   }
   if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) return res.status(400).json({ error: "Please send JSON." });
   const body = typeof req.body === "object" && req.body ? req.body : {};
-  if (!passcodeOk(body.passcode)) return res.status(401).json({ error: "That passcode isn't right. Please check your invitation." });
   if (!TRIP.open) return res.status(403).json({ error: "We're not taking any more replies for this trip." });
 
   const { fields: f, errors } = validate(body);
