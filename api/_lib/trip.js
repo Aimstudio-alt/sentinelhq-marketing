@@ -47,7 +47,8 @@ export async function loadReplies() {
   const { get } = await import("@vercel/blob");
   const r = await get(TRIP_BLOB_PATH, { access: "private", useCache: false });
   if (!r) return { all: {}, etag: null };
-  return { all: JSON.parse(await new Response(r.stream).text()), etag: r.blob.etag };
+  // get() can return a weak ETag (W/"…", when the file is sent compressed); put()'s ifMatch only accepts the strong form.
+  return { all: JSON.parse(await new Response(r.stream).text()), etag: r.blob.etag.replace(/^W\//, "") };
 }
 
 // Writes only if the file hasn't changed since it was read (etag), so two replies at once can't
@@ -106,7 +107,9 @@ export async function loadDeposits({ fresh = false } = {}) {
 export function merge(all, deposits) {
   const byEmail = new Map();
   for (const d of deposits) if (!byEmail.has(d.email)) byEmail.set(d.email, d);
-  const rows = ordered(all).map((r) => ({ ...r, deposit: byEmail.get(String(r.email).toLowerCase()) || null }));
+  // A reply marked paid by hand (paid_manually: { at, amount }, e.g. cash) counts as paid unless Stripe has a real payment.
+  const manual = (r) => (r.paid_manually ? { manual: true, amount: Number(r.paid_manually.amount ?? 50), paidAt: r.paid_manually.at, name: "", phone: "", session: "", paymentIntent: "" } : null);
+  const rows = ordered(all).map((r) => ({ ...r, deposit: byEmail.get(String(r.email).toLowerCase()) || manual(r) }));
   const known = new Set(rows.map((r) => String(r.email).toLowerCase()));
   return { rows, unmatched: deposits.filter((d) => !known.has(d.email)) };
 }

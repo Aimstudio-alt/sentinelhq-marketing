@@ -34,7 +34,7 @@ export default async function handler(req, res) {
   const { rows, unmatched } = merge(all, deposits || []);
   const yes = rows.filter(isGoing);
   const no = rows.filter((r) => !isGoing(r));
-  const paid = (r) => (deposits ? (r.deposit ? "Yes" : "No") : "Unknown");
+  const paid = (r) => (r.deposit?.manual ? "Yes (marked by hand)" : deposits ? (r.deposit ? "Yes" : "No") : "Unknown");
 
   if (req.query.csv) {
     const head = ["No.", "Name", "Email", "Phone", "Room-sharing request", "Notes", "Going / can't go", "Reserve", "Replied", "Deposit paid", "Amount (GBP)", "Paid at", "Name at Stripe", "Phone at Stripe", "Checkout session", "Payment intent"];
@@ -50,10 +50,12 @@ export default async function handler(req, res) {
   }
 
   const paidCount = yes.filter((r) => r.deposit).length;
+  const byHand = yes.filter((r) => r.deposit?.manual).length;
+  const paidTotal = yes.reduce((t, r) => t + (r.deposit?.amount || 0), 0);
   const tr = (r, i) => `<tr${i >= TRIP.groupMax ? ' class="reserve"' : ""}>
     <td>${i + 1}${i >= TRIP.groupMax ? " <small>reserve</small>" : ""}</td><td><b>${esc(r.name)}</b>${r.show_name === false ? " <small>(name hidden on page)</small>" : ""}</td>
     <td><a href="mailto:${esc(r.email)}">${esc(r.email)}</a>${r.phone ? `<br>${esc(r.phone)}` : ""}</td><td>${esc(r.share_with)}</td><td>${esc(r.notes)}</td><td>${esc(day(r.date))}</td>
-    <td>${r.deposit ? `<span class="paid">Paid £${r.deposit.amount.toFixed(2)}</span><br><small>${esc(stamp(r.deposit.paidAt))}${r.deposit.name && r.deposit.name !== r.name ? `<br>as “${esc(r.deposit.name)}”` : ""}</small>` : deposits ? '<span class="unpaid">Not paid</span>' : "?"}</td></tr>`;
+    <td>${r.deposit ? `<span class="paid">Paid £${r.deposit.amount.toFixed(2)}</span><br><small>${r.deposit.manual ? "marked by hand, not via Stripe<br>" : ""}${esc(stamp(r.deposit.paidAt))}${r.deposit.name && r.deposit.name !== r.name ? `<br>as “${esc(r.deposit.name)}”` : ""}</small>` : deposits ? '<span class="unpaid">Not paid</span>' : "?"}</td></tr>`;
 
   res.setHeader("Content-Type", "text/html; charset=UTF-8");
   return res.status(200).send(`<!doctype html>
@@ -75,7 +77,7 @@ export default async function handler(req, res) {
 <h1>${esc(TRIP.title)}: replies</h1>
 <p>In the order they replied. The first ${TRIP.groupMax} interested golfers have places; anyone after that is on the reserve list. Deposits are read live from Stripe and matched by email address.</p>
 ${stripeError ? `<p class="warn">Couldn't read deposits from Stripe: ${esc(stripeError)}</p>` : ""}
-<div class="stats"><div><b>${yes.length} / ${TRIP.groupMax}</b>interested</div><div><b>${deposits ? paidCount : "?"}</b>deposits paid${deposits ? ` (£${(paidCount * 50).toFixed(0)})` : ""}</div><div><b>${no.length}</b>can't go</div><div><b>${TRIP.open ? "Open" : "Closed"}</b>the form</div></div>
+<div class="stats"><div><b>${yes.length} / ${TRIP.groupMax}</b>interested</div><div><b>${deposits ? paidCount : "?"}</b>deposits paid${deposits ? ` (£${paidTotal.toFixed(0)}${byHand ? `, ${byHand} marked by hand` : ""})` : ""}</div><div><b>${no.length}</b>can't go</div><div><b>${TRIP.open ? "Open" : "Closed"}</b>the form</div></div>
 <p><a class="btn" href="?csv=1">Download as a spreadsheet (CSV)</a> &nbsp; <a href="${esc(TRIP.path)}">View the trip page</a></p>
 <h2>Interested (${yes.length})</h2>
 ${yes.length ? `<div class="table"><table><thead><tr><th>No.</th><th>Name</th><th>Contact</th><th>Sharing with</th><th>Notes</th><th>Replied</th><th>Deposit</th></tr></thead><tbody>${yes.map(tr).join("")}</tbody></table></div>` : "<p>No one yet.</p>"}
