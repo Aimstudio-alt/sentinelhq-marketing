@@ -63,6 +63,20 @@ export async function saveReplies(all, etag) {
   });
 }
 
+/* Change one reply (fn gets it and edits it in place), retrying if someone else saved in between.
+   Returns the updated reply, or null if there's no reply for that email (nothing is saved). */
+export async function updateReply(email, fn) {
+  const { BlobPreconditionFailedError } = process.env.TRIP_STORE_FILE ? {} : await import("@vercel/blob");
+  for (let attempt = 0; ; attempt++) {
+    const { all, etag } = await loadReplies();
+    const r = all[String(email).toLowerCase()];
+    if (!r) return null;
+    fn(r);
+    try { await saveReplies(all, etag); return r; }
+    catch (e) { if (!(BlobPreconditionFailedError && e instanceof BlobPreconditionFailedError) || attempt >= 4) throw e; }
+  }
+}
+
 /* Replies in the order they came in (seq, then date). */
 export const ordered = (all) => Object.values(all).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0) || String(a.date).localeCompare(String(b.date)));
 export const isGoing = (r) => r.going ?? true;
@@ -178,4 +192,17 @@ export async function notify(r, place, updated) {
   });
   const results = await Promise.allSettled([toOrganiser, toGolfer]);
   for (const x of results) if (x.status === "rejected") console.error("trip email failed:", x.reason);
+}
+
+/* A golfer has ticked "I've paid my deposit": email the organiser to check the bank, with a link to mark it paid. */
+export async function notifyPaidClaim(r) {
+  const admin = `${TRIP.site}${TRIP.path}admin/`;
+  await send({
+    from: FROM, to: [TRIP.organiser], reply_to: r.email,
+    subject: `Scotland trip: ${r.name} says they've paid their deposit`,
+    html: wrap(`<p>${esc(r.name)} says they've sent their £50 deposit by bank transfer. Please check your bank for a payment with this reference:</p>`
+      + table({ Name: r.name, Email: r.email, Reference: payRef(r.name), Amount: "£50" })
+      + `<p>Once it's arrived:</p><p><a href="${esc(admin)}?confirm=${encodeURIComponent(r.email)}" style="display:inline-block;background:#1F252C;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px">Mark as paid</a></p>`
+      + `<p style="color:#56616D;font-size:13px">If it hasn't arrived after a few days, just reply to this email to ask them.</p>`),
+  });
 }

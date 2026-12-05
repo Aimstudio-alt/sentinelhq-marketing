@@ -1,9 +1,11 @@
 // /trips/selkirk-2027/admin/ (rewritten here by vercel.json): the organiser's list of replies for
 // The Borders Cup 2027, in reply order, with the running count, the reserve list and deposit status
-// from Stripe. ?csv=1 downloads the same as a spreadsheet. Read only: nothing is changed from here.
+// (card deposits read from Stripe, bank transfers marked by hand). ?csv=1 downloads the same as a spreadsheet.
+// ?confirm=<email> (the link in the "says they've paid" email) asks to mark that golfer's deposit as paid.
+// POST (action=mark|unmark, email) is the only change made from here: it sets or clears paid_manually.
 // Login: the browser's password box (any username, password TRIP_ADMIN_PASSWORD).
 
-import { TRIP, esc, same, loadReplies, loadDeposits, merge, isGoing } from "./_lib/trip.js";
+import { TRIP, esc, same, loadReplies, loadDeposits, merge, isGoing, updateReply, payRef } from "./_lib/trip.js";
 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }) : "");
 const stamp = (iso) => (iso ? new Date(iso).toISOString().replace("T", " ").slice(0, 16) + " UTC" : "");
@@ -25,6 +27,25 @@ export default async function handler(req, res) {
     return res.status(401).send("Please log in.");
   }
 
+  const back = (msg) => { res.setHeader("Location", `${TRIP.path}admin/?done=${encodeURIComponent(msg)}`); return res.status(303).send(""); };
+  if (req.method === "POST") {
+    // A form posted from another site would carry the browser's saved login, so only accept our own.
+    const origin = req.headers.origin;
+    if (origin && origin !== "null" && new URL(origin).host !== req.headers.host) return res.status(403).send("Forbidden.");
+    const b = typeof req.body === "object" && req.body ? req.body : {};
+    const action = String(b.action || ""), email = String(b.email || "").toLowerCase();
+    if (!["mark", "unmark"].includes(action)) return res.status(400).send("Unknown action.");
+    let r;
+    try {
+      r = await updateReply(email, (x) => {
+        if (action === "mark") x.paid_manually = { at: new Date().toISOString(), amount: 50, by: "bank transfer" };
+        else delete x.paid_manually;
+      });
+    } catch (e) { console.error("trip admin mark:", e); return res.status(500).send("Couldn't save. Please go back and try again."); }
+    if (!r) return res.status(404).send("No reply from that email address.");
+    return back(action === "mark" ? `${r.name}'s deposit is marked as paid.` : `${r.name} is no longer marked as paid.`);
+  }
+
   let all, deposits = null, stripeError = "";
   try { ({ all } = await loadReplies()); }
   catch (e) { console.error("trip admin load:", e); return res.status(500).send("Couldn't read the replies. Check the Blob store."); }
@@ -32,9 +53,19 @@ export default async function handler(req, res) {
   catch (e) { console.error("trip admin stripe:", e); stripeError = String(e.message || e); }
 
   const { rows, unmatched } = merge(all, deposits || []);
+
+  const markForm = (r, label, cls = "btn") => `<form method="post" class="inline"><input type="hidden" name="action" value="mark"><input type="hidden" name="email" value="${esc(r.email)}"><button class="${cls}">${label}</button></form>`;
+  if (req.query.confirm) {
+    const r = rows.find((x) => x.email === String(req.query.confirm).toLowerCase());
+    const inner = !r ? "<p>There's no reply from that email address.</p>"
+      : r.deposit ? `<p><b>${esc(r.name)}</b> is already marked as paid.</p>`
+      : `<p>Have you checked your bank and found <b>£50</b> from <b>${esc(r.name)}</b> with the reference <b>${esc(payRef(r.name))}</b>?</p>${markForm(r, `Yes, mark ${esc(r.name)} as paid`)}`;
+    res.setHeader("Content-Type", "text/html; charset=UTF-8");
+    return res.status(200).send(page(`<h1>Mark deposit as paid</h1>${inner}<p style="margin-top:24px"><a href="${esc(TRIP.path)}admin/">Back to all replies</a></p>`));
+  }
   const yes = rows.filter(isGoing);
   const no = rows.filter((r) => !isGoing(r));
-  const paid = (r) => (r.deposit?.manual ? "Yes (marked by hand)" : deposits ? (r.deposit ? "Yes" : "No") : "Unknown");
+  const paid = (r) => (r.deposit?.manual ? "Yes (marked by hand)" : deposits ? (r.deposit ? "Yes" : r.paid_claimed ? "Says paid, check bank" : "No") : "Unknown");
 
   if (req.query.csv) {
     const head = ["No.", "Name", "Email", "Phone", "Room-sharing request", "Notes", "Going / can't go", "Reserve", "Replied", "Deposit paid", "Amount (GBP)", "Paid at", "Name at Stripe", "Phone at Stripe", "Checkout session", "Payment intent"];
@@ -55,10 +86,26 @@ export default async function handler(req, res) {
   const tr = (r, i) => `<tr${i >= TRIP.groupMax ? ' class="reserve"' : ""}>
     <td>${i + 1}${i >= TRIP.groupMax ? " <small>reserve</small>" : ""}</td><td><b>${esc(r.name)}</b>${r.show_name === false ? " <small>(name hidden on page)</small>" : ""}</td>
     <td><a href="mailto:${esc(r.email)}">${esc(r.email)}</a>${r.phone ? `<br>${esc(r.phone)}` : ""}</td><td>${esc(r.share_with)}</td><td>${esc(r.notes)}</td><td>${esc(day(r.date))}</td>
-    <td>${r.deposit ? `<span class="paid">Paid £${r.deposit.amount.toFixed(2)}</span><br><small>${r.deposit.manual ? "marked by hand, not via Stripe<br>" : ""}${esc(stamp(r.deposit.paidAt))}${r.deposit.name && r.deposit.name !== r.name ? `<br>as “${esc(r.deposit.name)}”` : ""}</small>` : deposits ? '<span class="unpaid">Not paid</span>' : "?"}</td></tr>`;
+    <td>${r.deposit ? `<span class="paid">Paid £${r.deposit.amount.toFixed(2)}</span><br><small>${r.deposit.manual ? "marked by hand, not via Stripe<br>" : ""}${esc(stamp(r.deposit.paidAt))}${r.deposit.name && r.deposit.name !== r.name ? `<br>as “${esc(r.deposit.name)}”` : ""}</small>${r.deposit.manual ? `<br><form method="post" class="inline" onsubmit="return confirm('Mark ${esc(r.name)} as not paid?')"><input type="hidden" name="action" value="unmark"><input type="hidden" name="email" value="${esc(r.email)}"><button class="link">Undo</button></form>` : ""}`
+      : `${r.paid_claimed ? `<span class="claim">Says paid, check bank</span><br><small>${esc(stamp(r.paid_claimed.at))}</small><br>` : deposits ? '<span class="unpaid">Not paid</span><br>' : "?<br>"}<small>Ref ${esc(payRef(r.name))}</small><br>${markForm(r, "Mark as paid", "btn small")}`}</td></tr>`;
 
+  const done = req.query.done ? `<p class="done">${esc(String(req.query.done).slice(0, 200))}</p>` : "";
   res.setHeader("Content-Type", "text/html; charset=UTF-8");
-  return res.status(200).send(`<!doctype html>
+  return res.status(200).send(page(`${done}
+<h1>${esc(TRIP.title)}: replies</h1>
+<p>In the order they replied. The first ${TRIP.groupMax} interested golfers have places; anyone after that is on the reserve list. Card deposits are read live from Stripe and matched by email address; bank transfers are marked by hand here.</p>
+${stripeError ? `<p class="warn">Couldn't read deposits from Stripe: ${esc(stripeError)}</p>` : ""}
+<div class="stats"><div><b>${yes.length} / ${TRIP.groupMax}</b>interested</div><div><b>${deposits ? paidCount : "?"}</b>deposits paid${deposits ? ` (£${paidTotal.toFixed(0)}${byHand ? `, ${byHand} marked by hand` : ""})` : ""}</div><div><b>${no.length}</b>can't go</div><div><b>${TRIP.open ? "Open" : "Closed"}</b>the form</div></div>
+<p><a class="btn" href="?csv=1">Download as a spreadsheet (CSV)</a> &nbsp; <a href="${esc(TRIP.path)}">View the trip page</a></p>
+<h2>Interested (${yes.length})</h2>
+${yes.length ? `<div class="table"><table><thead><tr><th>No.</th><th>Name</th><th>Contact</th><th>Sharing with</th><th>Notes</th><th>Replied</th><th>Deposit</th></tr></thead><tbody>${yes.map(tr).join("")}</tbody></table></div>` : "<p>No one yet.</p>"}
+<h2>Can't go (${no.length})</h2>
+${no.length ? `<div class="table"><table><thead><tr><th>Name</th><th>Email</th><th>Notes</th><th>Replied</th></tr></thead><tbody>${no.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td>${esc(r.notes)}</td><td>${esc(day(r.date))}</td></tr>`).join("")}</tbody></table></div>` : "<p>No one.</p>"}
+${unmatched.length ? `<h2>Payments with no matching reply (${unmatched.length})</h2><p>Paid with an email address that isn't on any reply.</p><div class="table"><table><thead><tr><th>Name at Stripe</th><th>Email</th><th>Amount</th><th>Paid at</th></tr></thead><tbody>${unmatched.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.email)}</td><td>£${d.amount.toFixed(2)}</td><td>${esc(stamp(d.paidAt))}</td></tr>`).join("")}</tbody></table></div>` : ""}
+`));
+}
+
+const page = (inner) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><title>Admin: ${esc(TRIP.title)}</title>
 <style>
@@ -73,16 +120,9 @@ export default async function handler(req, res) {
   tr.reserve td{background:#fffbeb} small{color:var(--muted)} .paid{color:var(--ok);font-weight:600} .unpaid{color:var(--no)}
   .btn{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px}
   .warn{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;padding:10px 14px;border-radius:8px}
+  .inline{display:inline;margin:0} .btn.small{padding:4px 12px;font-size:13px;margin-top:4px}
+  button.btn{border:0;cursor:pointer;font:inherit} button.link{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px}
+  .claim{color:#b45309;font-weight:600} .done{background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:10px 14px;border-radius:8px}
 </style></head><body><main>
-<h1>${esc(TRIP.title)}: replies</h1>
-<p>In the order they replied. The first ${TRIP.groupMax} interested golfers have places; anyone after that is on the reserve list. Deposits are read live from Stripe and matched by email address.</p>
-${stripeError ? `<p class="warn">Couldn't read deposits from Stripe: ${esc(stripeError)}</p>` : ""}
-<div class="stats"><div><b>${yes.length} / ${TRIP.groupMax}</b>interested</div><div><b>${deposits ? paidCount : "?"}</b>deposits paid${deposits ? ` (£${paidTotal.toFixed(0)}${byHand ? `, ${byHand} marked by hand` : ""})` : ""}</div><div><b>${no.length}</b>can't go</div><div><b>${TRIP.open ? "Open" : "Closed"}</b>the form</div></div>
-<p><a class="btn" href="?csv=1">Download as a spreadsheet (CSV)</a> &nbsp; <a href="${esc(TRIP.path)}">View the trip page</a></p>
-<h2>Interested (${yes.length})</h2>
-${yes.length ? `<div class="table"><table><thead><tr><th>No.</th><th>Name</th><th>Contact</th><th>Sharing with</th><th>Notes</th><th>Replied</th><th>Deposit</th></tr></thead><tbody>${yes.map(tr).join("")}</tbody></table></div>` : "<p>No one yet.</p>"}
-<h2>Can't go (${no.length})</h2>
-${no.length ? `<div class="table"><table><thead><tr><th>Name</th><th>Email</th><th>Notes</th><th>Replied</th></tr></thead><tbody>${no.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td>${esc(r.notes)}</td><td>${esc(day(r.date))}</td></tr>`).join("")}</tbody></table></div>` : "<p>No one.</p>"}
-${unmatched.length ? `<h2>Payments with no matching reply (${unmatched.length})</h2><p>Paid with an email address that isn't on any reply.</p><div class="table"><table><thead><tr><th>Name at Stripe</th><th>Email</th><th>Amount</th><th>Paid at</th></tr></thead><tbody>${unmatched.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.email)}</td><td>£${d.amount.toFixed(2)}</td><td>${esc(stamp(d.paidAt))}</td></tr>`).join("")}</tbody></table></div>` : ""}
-</main></body></html>`);
-}
+${inner}
+</main></body></html>`;

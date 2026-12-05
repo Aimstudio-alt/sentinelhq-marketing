@@ -142,6 +142,11 @@
   .success-icon svg{width:30px;height:30px}
   .success-box h3{font-size:1.9rem;color:var(--navy);margin:0 0 .75rem}
   .success-box p{color:var(--text-muted);line-height:1.7;margin:0 auto 1rem;max-width:520px}
+  .paid-form{max-width:520px;margin:2.5rem auto 0;background:#fff;border:1px solid var(--border);border-top:4px solid var(--gold);border-radius:4px;padding:2rem;text-align:left}
+  .paid-form h3{font-size:1.4rem;color:var(--navy);margin:0 0 .5rem;text-align:center}
+  .paid-form .section-body{text-align:center}
+  .paid-form .form-submit{margin-top:1rem}
+  #paid-result{margin-top:2rem}
 
   .trip-foot{padding:2rem 1.5rem;text-align:center;font-size:.9rem;color:var(--text-muted);border-top:1px solid var(--border)}
   .trip-foot a{color:var(--gold-text)}
@@ -156,7 +161,7 @@
     .tournament+.trip-features{padding-top:4rem}
     .gallery-band{padding:3.5rem 1rem}
     .trip-hero{min-height:72vh;padding:7rem 1rem 3rem}
-    .form-wrap{padding:1.5rem}
+    .form-wrap,.paid-form{padding:1.5rem}
     .form-row{grid-template-columns:1fr;gap:0}
   }
 </style>
@@ -331,6 +336,20 @@
       <h2 class="section-heading">Pay your deposit</h2>
       <p class="section-body">Once you've told us you're coming, a £50 deposit secures your place. The trip costs £288 per person in total. Payment is by bank transfer. We'll email you the bank details and your payment reference once you've told us you're coming.</p>
       <p class="section-body"><strong>Deposits need to be paid by 17 December 2026 at the latest.</strong> The final balance of £238 is due by 15 March 2027. The balance is paid by bank transfer too, to the same account and with the same reference.</p>
+      <div id="paid-result" class="success-box" role="status" hidden></div>
+      <form id="paid-form" class="paid-form" novalidate>
+        <h3>Already paid your deposit?</h3>
+        <p class="section-body">Let us know, and we'll check our bank and mark your place as secured.</p>
+        <div class="alert alert-error" id="paid-error" role="alert" hidden></div>
+        <div class="form-group">
+          <label for="paid-email">The email address you replied with<span class="required">*</span></label>
+          <input type="email" id="paid-email" name="email" maxlength="150" autocomplete="email" required>
+        </div>
+        <div class="form-group">
+          <label class="choice"><input type="checkbox" name="confirm" value="yes" required> I've sent my £50 deposit by bank transfer, using my payment reference.</label>
+        </div>
+        <div class="form-submit"><button type="submit">Let us know</button></div>
+      </form>
     </div>
   </div>
 </section>
@@ -349,6 +368,26 @@
 
   // Back from Stripe: ?deposit=paid
   if (params.get("deposit") === "paid") { $("deposit-paid").hidden = false; $("deposit-pay").hidden = true; }
+
+  // "I've paid my deposit": tells the organiser to check the bank.
+  var paidForm = $("paid-form");
+  paidForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var err = $("paid-error"); err.hidden = true;
+    var body = { action: "paid", email: paidForm.email.value, confirm: paidForm.confirm.checked ? "yes" : "" };
+    if (!paidForm.confirm.checked) { err.textContent = "Please tick the box to confirm you've made the payment."; err.hidden = false; return; }
+    var btn = paidForm.querySelector("button"); btn.disabled = true;
+    fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        btn.disabled = false;
+        if (!d.ok) { err.textContent = d.error || "Sorry, something went wrong. Please try again."; err.hidden = false; return; }
+        $("paid-result").innerHTML = '<div class="success-icon">' + check + "</div><h3>Thank you, " + esc(d.firstName || "") + "</h3>"
+          + (d.already ? "<p>Your deposit is already marked as paid, so your place is secured.</p>" : "<p>We'll check our bank and mark your place as secured once your payment has arrived. Bank transfers can take a day or two to show.</p>");
+        paidForm.hidden = true; $("paid-result").hidden = false;
+      })
+      .catch(function () { btn.disabled = false; err.textContent = "Sorry, we couldn't send that. Please try again."; err.hidden = false; });
+  });
 
   // ?reply=yes|no opens the form with that answer chosen (for invitation emails)
   var preset = params.get("reply");
@@ -417,6 +456,7 @@
         else html += '<p>Your interest has been registered. To secure your place, please pay your £50 deposit by bank transfer. We&#39;ve emailed you the bank details and your payment reference.</p>';
         html += "<p>A confirmation is on its way to <strong>" + esc(d.email) + "</strong>.</p>";
         form.hidden = true; $("result").innerHTML = html; $("result").hidden = false;
+        if (d.email) $("paid-email").value = d.email;
         $("result").scrollIntoView({ behavior: "smooth", block: "center" });
         loadGoing();
       })
