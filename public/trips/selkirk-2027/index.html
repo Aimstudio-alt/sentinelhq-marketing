@@ -329,9 +329,8 @@
     </div>
     <div id="deposit-pay">
       <h2 class="section-heading">Pay your deposit</h2>
-      <p class="section-body">Once you've told us you're coming, a £50 deposit secures your place. The trip costs £288 per person in total. Please use the same email address you replied with. Payment is by card through Stripe.</p>
-      <p class="section-body"><strong>Deposits need to be paid by 17 December 2026 at the latest.</strong> The final balance of £238 is due by 15 March 2027. We'll put up a new payment link for the balance once all the deposits have been paid.</p>
-      <p class="section-body"><a href="https://buy.stripe.com/00w14n4lY7At3hU3cj33W04" class="btn-cta" id="deposit-link">Pay your £50 deposit</a></p>
+      <p class="section-body">Once you've told us you're coming, a £50 deposit secures your place. The trip costs £288 per person in total. Payment is by bank transfer. We'll email you the bank details and your payment reference once you've told us you're coming.</p>
+      <p class="section-body"><strong>Deposits need to be paid by 17 December 2026 at the latest.</strong> The final balance of £238 is due by 15 March 2027. The balance is paid by bank transfer too, to the same account and with the same reference.</p>
     </div>
   </div>
 </section>
@@ -415,10 +414,9 @@
         if (!d.going) html += "<p>Thanks for letting us know you can't go" + (d.updated ? ". We've updated your earlier reply" : "") + ". If things change, you can reply again here.</p>";
         else if (d.updated) html += "<p>We've updated your earlier reply.</p>";
         else if (d.reserve) html += "<p>The group is already at " + GROUP_MAX + ", so you're on the reserve list for now. Places often come up, and we'll be in touch.</p>";
-        else html += '<p>Your interest has been registered. When you&#39;re ready, you can secure your place by paying your £50 deposit.</p><p><a href="' + esc(d.depositUrl) + '" class="btn-cta">Pay your £50 deposit</a></p>';
+        else html += '<p>Your interest has been registered. To secure your place, please pay your £50 deposit by bank transfer. We&#39;ve emailed you the bank details and your payment reference.</p>';
         html += "<p>A confirmation is on its way to <strong>" + esc(d.email) + "</strong>.</p>";
         form.hidden = true; $("result").innerHTML = html; $("result").hidden = false;
-        if (d.email) $("deposit-link").href = "https://buy.stripe.com/00w14n4lY7At3hU3cj33W04?prefilled_email=" + encodeURIComponent(d.email);
         $("result").scrollIntoView({ behavior: "smooth", block: "center" });
         loadGoing();
       })

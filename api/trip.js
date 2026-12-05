@@ -5,7 +5,7 @@
 //        first), saved to Blob, then the organiser and the golfer are emailed.
 // See api/_lib/trip.js for storage, Stripe and env.
 
-import { TRIP, loadReplies, saveReplies, ordered, isGoing, loadDeposits, merge, depositUrl, notify } from "./_lib/trip.js";
+import { TRIP, loadReplies, saveReplies, ordered, isGoing, loadDeposits, merge, notify } from "./_lib/trip.js";
 
 // Someone else saved between our read and write (the Blob error's .name is plain "Error", so check the class).
 const isConflict = async (e) => e instanceof (await import("@vercel/blob")).BlobPreconditionFailedError;
@@ -79,7 +79,7 @@ export default async function handler(req, res) {
 
   // Honeypot: bots fill the hidden field. Pretend success, store and send nothing.
   if (body.website != null && String(body.website).trim()) {
-    return res.status(200).json({ ok: true, going: f.reply === "yes", updated: false, place: 0, reserve: false, depositUrl: "", email: f.email });
+    return res.status(200).json({ ok: true, going: f.reply === "yes", updated: false, place: 0, reserve: false, email: f.email });
   }
 
   const going = f.reply === "yes";
@@ -106,5 +106,5 @@ export default async function handler(req, res) {
 
   await notify(saved, place, updated);
   const reserve = going && place > TRIP.groupMax;
-  return res.status(200).json({ ok: true, going, updated, place, reserve, depositUrl: going && !reserve ? depositUrl(f.email) : "", email: f.email, firstName: f.name.split(" ")[0] });
+  return res.status(200).json({ ok: true, going, updated, place, reserve, email: f.email, firstName: f.name.split(" ")[0] });
 }

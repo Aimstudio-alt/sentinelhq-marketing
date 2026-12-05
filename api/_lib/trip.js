@@ -4,11 +4,12 @@
 // Replies: one private JSON file in Vercel Blob (TRIP_BLOB_PATH), keyed by email address, with the
 // same fields as the original trip-interest.json. A second reply from the same email replaces the
 // first. Seeded once from the handover's trip-master.csv (scripts/trip-seed.mjs).
-// Deposits: read-only from Stripe. The paid list is the completed Checkout Sessions of the
-// existing Payment Link, matched to replies by email. Nothing is written to Stripe.
+// Deposits: paid by bank transfer (details emailed only, from env, never on the page). Earlier deposits
+// came through a Stripe Payment Link, so the paid list is still read from Stripe (read only), matched by
+// email, plus any reply marked paid_manually for bank transfers.
 //
 // Env: BLOB_READ_WRITE_TOKEN (Blob store), STRIPE_TRIP_READ_KEY (restricted key: Checkout Sessions Read + PaymentIntents Read),
-//      TRIP_ADMIN_PASSWORD, RESEND_API_KEY.
+//      TRIP_ADMIN_PASSWORD, RESEND_API_KEY, TRIP_BANK_NAME, TRIP_BANK_SORT_CODE, TRIP_BANK_ACCOUNT.
 //      TRIP_STORE_FILE (local testing only): use this JSON file instead of Blob.
 
 import fs from "node:fs/promises";
@@ -21,7 +22,6 @@ export const TRIP = {
   venue: "Woll Golf Course, New Woll Estate",
   groupMax: 16,
   open: true,
-  depositUrl: "https://buy.stripe.com/00w14n4lY7At3hU3cj33W04",
   paymentLink: "plink_1UiBY4DAZVfNpWtoYt9r7ID0",
   organiser: "hello@sentinelhq.co.uk",
 };
@@ -114,7 +114,17 @@ export function merge(all, deposits) {
   return { rows, unmatched: deposits.filter((d) => !known.has(d.email)) };
 }
 
-export const depositUrl = (email = "") => (email ? `${TRIP.depositUrl}?${new URLSearchParams({ prefilled_email: email })}` : TRIP.depositUrl);
+// Bank transfer reference: "BC27 " + surname, letters only, within the 18 characters UK banks allow.
+export const payRef = (name) => ("BC27 " + (String(name).trim().split(/\s+/).pop() || "").replace(/[^A-Za-z]/g, "").toUpperCase()).slice(0, 18).trim();
+
+// How to pay, for the golfer's email. Falls back to "we'll send the details" if the env isn't set.
+function howToPay(r) {
+  const { TRIP_BANK_NAME: name, TRIP_BANK_SORT_CODE: sort, TRIP_BANK_ACCOUNT: acct } = process.env;
+  if (!name || !sort || !acct) return "<p>To secure your place, please pay your £50 deposit by bank transfer. We'll email you the bank details shortly.</p>";
+  return "<p>To secure your place, please pay your £50 deposit by bank transfer by <strong>17 December 2026</strong>:</p>"
+    + table({ "Account name": name, "Sort code": sort, "Account number": acct, Amount: "£50", Reference: payRef(r.name) })
+    + "<p>Please use the reference so we can match your payment to you. The balance of £238 is due by 15 March 2027, to the same account with the same reference.</p>";
+}
 
 /* ── Emails (Resend) ─────────────────────────────────── */
 
@@ -155,7 +165,7 @@ export async function notify(r, place, updated) {
   const body = going
     ? `<p>Thanks for letting us know you're interested in <strong>${esc(TRIP.title)}</strong> at ${esc(TRIP.venue)}.${reserve ? ` The group is already at ${TRIP.groupMax}, so you're on the reserve list for now.` : ""}</p>`
       + (!reserve
-        ? `<p>When you're ready, you can secure your place by paying your £50 deposit online: <a href="${esc(depositUrl(r.email))}">pay your deposit</a>.</p>`
+        ? howToPay(r)
         : "<p>This is only an expression of interest, not a booking. We'll be in touch with the remaining details and how to pay the deposit.</p>")
     : `<p>Thanks for letting us know you can't make <strong>${esc(TRIP.title)}</strong>. We're sorry you'll miss it.</p>`
       + "<p>If things change and you'd like to come after all, you can reply again on the trip page.</p>";
