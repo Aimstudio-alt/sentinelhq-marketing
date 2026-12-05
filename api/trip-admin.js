@@ -30,11 +30,19 @@ export default async function handler(req, res) {
   const back = (msg) => { res.setHeader("Location", `${TRIP.path}admin/?done=${encodeURIComponent(msg)}`); return res.status(303).send(""); };
   if (req.method === "POST") {
     // A form posted from another site would carry the browser's saved login, so only accept our own.
-    const origin = req.headers.origin;
-    if (origin && origin !== "null" && new URL(origin).host !== req.headers.host) return res.status(403).send("Forbidden.");
+    const origin = req.headers.origin, hosts = [req.headers.host, req.headers["x-forwarded-host"]].filter(Boolean);
+    let from = "";
+    try { from = origin && origin !== "null" ? new URL(origin).host : ""; } catch { from = "?"; }
+    if (from && !hosts.includes(from)) {
+      console.error("trip admin: refused post from", origin, "host", hosts.join(", "));
+      return res.status(403).send("Forbidden.");
+    }
     const b = typeof req.body === "object" && req.body ? req.body : {};
     const action = String(b.action || ""), email = String(b.email || "").toLowerCase();
-    if (!["mark", "unmark"].includes(action)) return res.status(400).send("Unknown action.");
+    if (!["mark", "unmark"].includes(action)) {
+      console.error("trip admin: unknown action", typeof req.body, req.headers["content-type"]);
+      return res.status(400).send("Unknown action.");
+    }
     let r;
     try {
       r = await updateReply(email, (x) => {
@@ -43,6 +51,7 @@ export default async function handler(req, res) {
       });
     } catch (e) { console.error("trip admin mark:", e); return res.status(500).send("Couldn't save. Please go back and try again."); }
     if (!r) return res.status(404).send("No reply from that email address.");
+    console.log("trip admin:", action, email);
     return back(action === "mark" ? `${r.name}'s deposit is marked as paid.` : `${r.name} is no longer marked as paid.`);
   }
 
