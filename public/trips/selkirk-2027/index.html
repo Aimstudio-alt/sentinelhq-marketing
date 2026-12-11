@@ -173,7 +173,7 @@
   <div class="trip-hero-inner">
     <h1>The Borders Cup 2027</h1>
     <p class="trip-hero-sub"><b>Woll Golf Course, Scottish Borders</b> · Friday 14 to Saturday 15 May 2027</p>
-    <a href="#interest" class="btn-cta">Reply to your invitation</a>
+    <a href="#interest" class="btn-cta">See who's going</a>
   </div>
 </header>
 
@@ -184,7 +184,7 @@
       <div>
         <h2 class="section-heading">A golf trip to the Scottish Borders</h2>
         <p class="section-body">We're planning a golf trip to <a href="https://www.wollgolf.co.uk/" target="_blank" rel="noopener">Woll Golf Course, New Woll Estate</a>. A parkland course and four-star self-catering estate near Selkirk in the Scottish Borders, where the whole group can stay right on the course.</p>
-        <p class="section-body">Before booking we'd like to know how many people are interested, so if you'd like to come, please <a href="#interest">register your interest</a>. It doesn't commit you to anything.</p>
+        <p class="section-body">The trip is now full, with 12 golfers going. <a href="#interest">See who's going</a>.</p>
       </div>
       <aside class="trip-facts">
         <dl>
@@ -193,7 +193,7 @@
           <dt>Golf</dt><dd>3 rounds over the 2 days</dd>
           <dt>Tournament</dt><dd>Ryder Cup-style team match over all 3 rounds, plus an individual prize. £20 entry on top of the £288, paid in cash on the Friday</dd>
           <dt>Where</dt><dd>Woll Golf Course, New Woll Estate<br>Ashkirk, Selkirkshire, Scottish Borders TD7 4PE</dd>
-          <dt>Group size</dt><dd>12–16 golfers</dd>
+          <dt>Group size</dt><dd>12 golfers (full)</dd>
           <dt>Who can go</dt><dd>Invited golfers</dd>
           <dt>Venue website</dt><dd><a href="https://www.wollgolf.co.uk/" target="_blank" rel="noopener">wollgolf.co.uk</a></dd>
         </dl>
@@ -261,22 +261,22 @@
 <section class="trip-section tbc">
   <div class="trip-inner">
     <h2 class="section-heading">Still to be confirmed</h2>
-    <p class="section-body">These depend on how many people are interested. We'll let everyone who registers know once they're settled.</p>
+    <p class="section-body">We'll let everyone who's going know once these are settled.</p>
     <ul class="tbc-list"><li>Travel arrangements</li></ul>
   </div>
 </section>
 
 <section id="interest" class="trip-section">
   <div class="form-intro">
-    <h2 class="section-heading">Can you come?</h2>
-    <p class="section-body">For invited golfers only. Please fill in one form for each golfer. There are only 16 places, and anyone after that goes on a reserve list. If you can't go, please tell us too, so we can offer your place to someone else.</p>
+    <h2 class="section-heading">Who's going</h2>
+    <p class="section-body">The trip is now full at 12 golfers, so we're not taking any more replies.</p>
   </div>
 
   <div class="going" id="going" aria-live="polite"></div>
 
   <div class="form-wrap">
     <div id="result" class="success-box" role="status" hidden></div>
-    <p class="alert alert-info" id="closed" hidden>We're not taking any more replies for this trip. For any questions, please contact <a href="mailto:hello@sentinelhq.co.uk">hello@sentinelhq.co.uk</a>.</p>
+    <p class="alert alert-info" id="closed" hidden>The trip is full, so we're not taking any more replies. For any questions, please contact <a href="mailto:hello@sentinelhq.co.uk">hello@sentinelhq.co.uk</a>.</p>
     <form id="reply-form" novalidate>
       <div class="alert alert-error" id="form-error" role="alert" hidden></div>
       <fieldset class="form-group" data-field="reply">
@@ -360,7 +360,7 @@
 <script>
 (function () {
   var API = "/api/trip/";
-  var GROUP_MAX = 16;
+  var GROUP_MAX = 12;
   var check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
@@ -394,7 +394,7 @@
   if (preset === "yes" || preset === "no") document.querySelector('input[name=reply][value=' + preset + ']').checked = true;
 
   function renderGoing(d) {
-    var n = d.count, html = '<p class="going-count"><b>' + n + '</b>' + (n === 1 ? "golfer is" : "golfers are") + " interested so far · only " + d.groupMax + " places available</p>"
+    var n = d.count, html = '<p class="going-count"><b>' + n + '</b>' + (d.open ? (n === 1 ? "golfer is" : "golfers are") + " interested so far · only " + d.groupMax + " places available" : (n === 1 ? "golfer is" : "golfers are") + " going · the trip is full") + "</p>"
       + '<div class="going-bar"><i style="width:' + Math.min(100, Math.round(n / Math.max(1, d.groupMax) * 100)) + '%"></i></div>';
     if (n) {
       html += '<ul class="going-names" aria-label="Golfers interested so far">';

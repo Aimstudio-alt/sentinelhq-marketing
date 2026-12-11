@@ -20,8 +20,8 @@ export const TRIP = {
   path: "/trips/selkirk-2027/",
   site: "https://sentinelhq.co.uk",
   venue: "Woll Golf Course, New Woll Estate",
-  groupMax: 16,
-  open: true,
+  groupMax: 12,
+  open: false,
   paymentLink: "plink_1UiBY4DAZVfNpWtoYt9r7ID0",
   organiser: "hello@sentinelhq.co.uk",
 };
