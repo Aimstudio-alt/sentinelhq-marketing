@@ -77,6 +77,25 @@ export async function updateReply(email, fn) {
   }
 }
 
+/* Add a golfer by hand from the admin page, without any emails (e.g. someone who has already paid).
+   Without an email address the reply is keyed "noemail-<name>". Returns { r, existed }: existed is true
+   (and nothing is saved) if that key is already on the list. */
+export async function addReply({ name, email, phone, notes, paid }) {
+  const { BlobPreconditionFailedError } = process.env.TRIP_STORE_FILE ? {} : await import("@vercel/blob");
+  const key = email ? String(email).toLowerCase() : "noemail-" + String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  for (let attempt = 0; ; attempt++) {
+    const { all, etag } = await loadReplies();
+    if (all[key]) return { r: all[key], existed: true };
+    const now = new Date().toISOString();
+    const seq = Math.max(0, ...Object.values(all).map((x) => x.seq || 0)) + 1;
+    all[key] = { name, email: key, phone: phone || "", share_with: "", notes: notes || "", going: true, show_name: true,
+      date: now, updated: now, seq, added_by_admin: true,
+      ...(paid ? { paid_manually: { at: now, amount: 50, by: "already paid (added by hand)" } } : {}) };
+    try { await saveReplies(all, etag); return { r: all[key], existed: false }; }
+    catch (e) { if (!(BlobPreconditionFailedError && e instanceof BlobPreconditionFailedError) || attempt >= 4) throw e; }
+  }
+}
+
 /* Replies in the order they came in (seq, then date). */
 export const ordered = (all) => Object.values(all).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0) || String(a.date).localeCompare(String(b.date)));
 export const isGoing = (r) => r.going ?? true;
