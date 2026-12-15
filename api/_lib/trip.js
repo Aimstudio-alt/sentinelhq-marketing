@@ -9,11 +9,10 @@
 // email, plus any reply marked paid_manually for bank transfers.
 //
 // Env: BLOB_READ_WRITE_TOKEN (Blob store), STRIPE_TRIP_READ_KEY (restricted key: Checkout Sessions Read + PaymentIntents Read),
-//      TRIP_ADMIN_PASSWORD, RESEND_API_KEY, TRIP_BANK_NAME, TRIP_BANK_SORT_CODE, TRIP_BANK_ACCOUNT.
+//      RESEND_API_KEY, TRIP_BANK_NAME, TRIP_BANK_SORT_CODE, TRIP_BANK_ACCOUNT.
 //      TRIP_STORE_FILE (local testing only): use this JSON file instead of Blob.
 
 import fs from "node:fs/promises";
-import crypto from "node:crypto";
 
 export const TRIP = {
   title: "The Borders Cup 2027",
@@ -29,24 +28,9 @@ export const TRIP_BLOB_PATH = "trips/selkirk-2027/signups.json";
 
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-// Constant-time compare, so the admin password can't be guessed a character at a time.
-export function same(a, b) {
-  const x = crypto.createHash("sha256").update(String(a ?? "")).digest();
-  const y = crypto.createHash("sha256").update(String(b ?? "")).digest();
-  return crypto.timingSafeEqual(x, y) && String(a ?? "") !== "";
-}
+/* ── Admin pages (trip admin and cup admin; no login) ─ */
 
-/* ── Admin login (trip admin and cup admin) ─────────── */
-
-// The browser's password box: any username, password TRIP_ADMIN_PASSWORD.
-export function authorised(req) {
-  const m = /^Basic\s+(.+)$/i.exec(req.headers.authorization || "");
-  if (!m || !process.env.TRIP_ADMIN_PASSWORD) return false;
-  const pass = Buffer.from(m[1], "base64").toString("utf8").split(":").slice(1).join(":");
-  return same(pass, process.env.TRIP_ADMIN_PASSWORD);
-}
-
-// A form posted from another site would carry the browser's saved login, so only accept our own.
+// Only accept forms posted from our own pages, not from another site.
 export function fromOurSite(req, label) {
   const origin = req.headers.origin, hosts = [req.headers.host, req.headers["x-forwarded-host"]].filter(Boolean);
   let from = "";

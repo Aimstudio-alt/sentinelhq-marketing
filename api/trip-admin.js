@@ -4,9 +4,10 @@
 // ?confirm=<email> (the link in the "says they've paid" email) asks to mark that golfer's deposit as paid.
 // POST action=mark|unmark (email) sets or clears paid_manually. POST action=add adds a golfer by hand and
 // sends NO emails (for people sorted out outside the form, e.g. already paid).
-// Login: the browser's password box (any username, password TRIP_ADMIN_PASSWORD).
+// No login (the organiser asked for none): anyone with this link can see the replies and mark payments,
+// so it is never linked from any page; the link only appears in the emails sent to the organiser.
 
-import { TRIP, esc, authorised, fromOurSite, loadReplies, loadDeposits, merge, isGoing, updateReply, addReply, payRef } from "./_lib/trip.js";
+import { TRIP, esc, fromOurSite, loadReplies, loadDeposits, merge, isGoing, updateReply, addReply, payRef } from "./_lib/trip.js";
 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }) : "");
 const stamp = (iso) => (iso ? new Date(iso).toISOString().replace("T", " ").slice(0, 16) + " UTC" : "");
@@ -16,11 +17,6 @@ const csvCell = (v) => (/[",\r\n]/.test(String(v ?? "")) ? `"${String(v).replace
 export default async function handler(req, res) {
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   res.setHeader("Cache-Control", "no-store");
-  if (!authorised(req)) {
-    res.setHeader("WWW-Authenticate", 'Basic realm="Borders Cup admin", charset="UTF-8"');
-    return res.status(401).send("Please log in.");
-  }
-
   const back = (msg) => { res.setHeader("Location", `${TRIP.path}admin/?done=${encodeURIComponent(msg)}`); return res.status(303).send(""); };
   if (req.method === "POST") {
     if (!fromOurSite(req, "trip admin")) return res.status(403).send("Forbidden.");
