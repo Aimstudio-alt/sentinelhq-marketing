@@ -6,7 +6,7 @@
 // POST action=match|teams|session. Every change saves and comes back to the same match.
 
 import { TRIP, esc, authorised, fromOurSite, loadReplies, ordered, isGoing } from "./_lib/trip.js";
-import { CUP_PATH, TEAMS, loadCup, updateCup, score, pts } from "./_lib/cup.js";
+import { CUP_PATH, TEAMS, loadCup, updateCup, score, pts, groupOf } from "./_lib/cup.js";
 
 const RESULTS = { sco: "Scotland won", half: "Halved", eng: "England won" };
 const text = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().replace(/\s+/g, " ").slice(0, max);
@@ -32,7 +32,9 @@ export default async function handler(req, res) {
           const s = cup.sessions.find((x) => x.id === sid);
           const m = s?.matches[i];
           if (!m) throw Object.assign(new Error("no such match"), { status: 404 });
-          m.time = text(b.time, 10);
+          // Matches that go out together share one tee time.
+          const g = groupOf(s), first = i - (i % g);
+          for (let k = first; k < first + g && k < s.matches.length; k++) s.matches[k].time = text(b.time, 10);
           for (const t of ["sco", "eng"]) m[t] = Array.from({ length: s.size }, (_, k) => text(b[`${t}${k}`], 80));
           m.margin = text(b.margin, 20);
           m.status = text(b.status, 40);
@@ -95,7 +97,8 @@ export default async function handler(req, res) {
 <form method="post" class="match ${m.result ? "r-" + m.result : ""}" id="${s.id}-${i + 1}">
   <input type="hidden" name="action" value="match"><input type="hidden" name="session" value="${s.id}"><input type="hidden" name="match" value="${i}">
   <button name="result" value="keep" class="enter" tabindex="-1" aria-hidden="true">Save</button>
-  <div class="mhead"><b>Match ${i + 1}</b><label>Tee time <input name="time" value="${esc(m.time)}" placeholder="9:30" inputmode="numeric" size="6"></label>
+  ${groupOf(s) > 1 && i % groupOf(s) === 0 ? `<p class="grouphead">Group ${i / groupOf(s) + 1}: matches ${i + 1} and ${i + 2} play together</p>` : ""}
+  <div class="mhead"><b>Match ${i + 1}</b><label>${groupOf(s) > 1 ? "Group tee time" : "Tee time"} <input name="time" value="${esc(m.time)}" placeholder="9:30" inputmode="numeric" size="6"></label>
     <span class="now">${m.result ? esc(RESULTS[m.result]) + (m.margin ? " " + esc(m.margin) : "") : m.status ? "In play: " + esc(m.status) : "Not played yet"}</span></div>
   <div class="sides">
     <div>${m.sco.map((n, k) => pick("sco", `sco${k}`, n)).join("")}</div>
@@ -172,6 +175,7 @@ export default async function handler(req, res) {
   .teams th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:4px}
   .caps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px} .caps label{display:flex;flex-direction:column;font-size:14px;color:var(--muted);gap:4px}
   .holder{display:flex;flex-direction:column;font-size:14px;color:var(--muted);gap:4px;margin-bottom:12px}
+  .grouphead{margin:-2px 0 8px;font-size:13px;font-weight:600;color:var(--ink);text-transform:uppercase;letter-spacing:.04em}
   .save{background:var(--ink);color:#fff;border:0;border-radius:999px;padding:12px 22px;margin-top:12px;font-weight:600}
   details>summary{cursor:pointer}
   /* First button in each match form, so pressing Enter in a box saves without picking a winner. */

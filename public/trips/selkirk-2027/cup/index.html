@@ -82,7 +82,7 @@
   .pill.sco{background:var(--sco);color:#fff} .pill.eng{background:var(--eng);color:#fff} .pill.half{background:var(--half);color:#fff}
   .pill.live{background:#FFF6E0;color:#7a5200;border:1px solid var(--gold-soft);font-size:.8rem}
   .pill.todo{color:var(--muted);font-weight:400;font-size:.85rem;min-width:0}
-  .time{font-size:.75rem;color:var(--muted)}
+  .group{padding:.4rem 1rem;background:var(--paper);border-bottom:1px solid var(--border);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500}
   .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d97706;margin-right:.3rem;vertical-align:1px;animation:pulse 1.6s ease-in-out infinite}
   @keyframes pulse{50%{opacity:.25}}
   @media (prefers-reduced-motion:reduce){.live-dot{animation:none}.progress i{transition:none}}
@@ -152,11 +152,11 @@
     }).join("") + "</div>";
   }
 
-  function result(m) {
+  function result(m, grouped) {
     if (m.result === "half") return '<span class="pill half">' + esc(m.margin || "A/S") + "</span>";
     if (m.result) return '<span class="pill ' + m.result + '" title="' + NAMES[m.result] + ' won">' + esc(m.margin || "Won") + "</span>";
     if (m.status) return '<span class="pill live"><span class="live-dot"></span>' + esc(m.status) + "</span>";
-    return '<span class="pill todo">' + (m.time ? esc(m.time) : "v") + "</span>";
+    return '<span class="pill todo">' + (m.time && !grouped ? esc(m.time) : "v") + "</span>";
   }
 
   function label(m) {
@@ -191,9 +191,11 @@
         (x.format ? '<span class="s-format">' + esc(x.format) + "</span>" : "") +
         '<span class="s-score" aria-label="Session score: Scotland ' + pts(t.sco) + ", England " + pts(t.eng) + '"><span class="sco">' + (pts(t.sco) || "0") +
         '</span><span class="dash">:</span><span class="eng">' + (pts(t.eng) || "0") + "</span></span></div>" +
-        '<ol class="matches">' + x.matches.map(function (m) {
-          return '<li class="match' + (m.result ? " w-" + m.result : "") + '" aria-label="' + esc(label(m)) + '">' +
-            side("sco", m.sco) + '<div class="res" aria-hidden="true">' + result(m) + "</div>" + side("eng", m.eng) + "</li>";
+        '<ol class="matches">' + x.matches.map(function (m, k) {
+          var g = x.group || 1;
+          var head = g > 1 && k % g === 0 ? '<li class="group">Group ' + (k / g + 1) + (m.time ? " &middot; " + esc(m.time) : "") + "</li>" : "";
+          return head + '<li class="match' + (m.result ? " w-" + m.result : "") + '" aria-label="' + esc(label(m)) + '">' +
+            side("sco", m.sco) + '<div class="res" aria-hidden="true">' + result(m, g > 1) + "</div>" + side("eng", m.eng) + "</li>";
         }).join("") + "</ol></section>";
     }).join("");
 

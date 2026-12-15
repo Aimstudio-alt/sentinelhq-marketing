@@ -19,7 +19,7 @@ export const TEAMS = {
 };
 
 const blankMatch = (size) => ({ time: "", sco: Array(size).fill(""), eng: Array(size).fill(""), result: "", margin: "", status: "" });
-const session = (id, title, format, size, count) => ({ id, title, format, size, matches: Array.from({ length: count }, () => blankMatch(size)) });
+const session = (id, title, format, size, count, group = 1) => ({ id, title, format, size, group, matches: Array.from({ length: count }, () => blankMatch(size)) });
 
 // A fresh cup: 4 pairs matches on Friday and Saturday, 8 singles on Sunday (16 points, 8½ to win).
 export const emptyCup = () => ({
@@ -29,7 +29,7 @@ export const emptyCup = () => ({
   sessions: [
     session("fri", "Friday", "Pairs", 2, 4),
     session("sat", "Saturday", "Pairs", 2, 4),
-    session("sun", "Sunday", "Singles", 1, 8),
+    session("sun", "Sunday", "Singles", 1, 8, 2), // 8 singles played in 4 groups of four: two matches per group, one tee time
   ],
   updated: null,
 });
@@ -77,6 +77,9 @@ export async function updateCup(fn) {
   }
 }
 
+// How many matches go out together (share a tee time): 2 for Sunday's singles in fourballs, else 1.
+export const groupOf = (s) => s.group || (s.id === "sun" ? 2 : 1);
+
 /* ── Scoring ─────────────────────────────────────────── */
 
 export const pointsFor = (m) => ({
@@ -115,7 +118,7 @@ export function publicCup(cup) {
     captains: cup.captains,
     holder: TEAMS[cup.holder] ? cup.holder : "",
     sessions: cup.sessions.map((s) => ({
-      id: s.id, title: s.title, format: s.format,
+      id: s.id, title: s.title, format: s.format, group: groupOf(s),
       matches: s.matches.map((m) => ({
         time: m.time, result: m.result, margin: m.margin, status: m.status,
         sco: m.sco.filter(Boolean).map((name) => ({ name, hcp: hcp.get(name) ?? "" })),
