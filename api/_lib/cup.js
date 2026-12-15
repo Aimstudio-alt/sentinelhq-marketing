@@ -1,4 +1,4 @@
-// The Borders Cup 2027 leaderboard: Scotland v England, three sessions (Friday pairs, Saturday pairs,
+// The Borders Cup 2027 leaderboard: the captain's team v the vice-captain's team, three sessions (Friday pairs, Saturday pairs,
 // Sunday singles), one point a match, a half each for a halved match. Half the points plus a half wins
 // outright; on a tie the holders (last year's winners, if set) keep the Cup, as in the Ryder Cup.
 // Used by api/trip-cup.js (the public JSON the leaderboard page reads) and api/trip-cup-admin.js (entering scores).
@@ -14,18 +14,18 @@ export const CUP_BLOB_PATH = "trips/selkirk-2027/cup.json";
 export const CUP_PATH = `${TRIP.path}cup/`;
 
 export const TEAMS = {
-  sco: { name: "Scotland", short: "SCO" },
-  eng: { name: "England", short: "ENG" },
+  cap: { name: "Captain's team", role: "Captain" },
+  vc: { name: "Vice-captain's team", role: "Vice-captain" },
 };
 
-const blankMatch = (size) => ({ time: "", sco: Array(size).fill(""), eng: Array(size).fill(""), result: "", margin: "", status: "" });
+const blankMatch = (size) => ({ time: "", cap: Array(size).fill(""), vc: Array(size).fill(""), result: "", margin: "", status: "" });
 const session = (id, title, format, size, count, group = 1) => ({ id, title, format, size, group, matches: Array.from({ length: count }, () => blankMatch(size)) });
 
 // A fresh cup: 4 pairs matches on Friday and Saturday, 8 singles on Sunday (16 points, 8½ to win).
 export const emptyCup = () => ({
-  captains: { sco: "", eng: "" },
-  holder: "", // "sco" | "eng" | "": who holds the Cup (keeps it on a tie). None in the first year, when a tie is shared.
-  players: [], // [{ name, team: "sco"|"eng", hcp: "" }]
+  captains: { cap: "", vc: "" }, // the captain's and vice-captain's names
+  holder: "", // "cap" | "vc" | "": who holds the Cup (keeps it on a tie). None in the first year, when a tie is shared.
+  players: [], // [{ name, team: "cap"|"vc", hcp: "" }]
   sessions: [
     session("fri", "Friday", "Pairs", 2, 4),
     session("sat", "Saturday", "Pairs", 2, 4),
@@ -83,8 +83,8 @@ export const groupOf = (s) => s.group || (s.id === "sun" ? 2 : 1);
 /* ── Scoring ─────────────────────────────────────────── */
 
 export const pointsFor = (m) => ({
-  sco: m.result === "sco" ? 1 : m.result === "half" ? 0.5 : 0,
-  eng: m.result === "eng" ? 1 : m.result === "half" ? 0.5 : 0,
+  cap: m.result === "cap" ? 1 : m.result === "half" ? 0.5 : 0,
+  vc: m.result === "vc" ? 1 : m.result === "half" ? 0.5 : 0,
 });
 
 // Totals overall and per session, the points on offer, the target to win outright and to retain.
@@ -92,18 +92,18 @@ export const pointsFor = (m) => ({
 // retained is true when that's the holders keeping it on a tie or better.
 export function score(cup) {
   const sessions = cup.sessions.map((s) => {
-    const t = { sco: 0, eng: 0 };
-    for (const m of s.matches) { const p = pointsFor(m); t.sco += p.sco; t.eng += p.eng; }
+    const t = { cap: 0, vc: 0 };
+    for (const m of s.matches) { const p = pointsFor(m); t.cap += p.cap; t.vc += p.vc; }
     return { id: s.id, ...t, played: s.matches.filter((m) => m.result).length, total: s.matches.length };
   });
-  const sco = sessions.reduce((a, s) => a + s.sco, 0), eng = sessions.reduce((a, s) => a + s.eng, 0);
+  const cap = sessions.reduce((a, s) => a + s.cap, 0), vc = sessions.reduce((a, s) => a + s.vc, 0);
   const available = sessions.reduce((a, s) => a + s.total, 0);
   const toWin = available / 2 + 0.5, toRetain = available / 2;
   const holder = TEAMS[cup.holder] ? cup.holder : "";
-  const by = { sco, eng };
-  const outright = sco >= toWin ? "sco" : eng >= toWin ? "eng" : "";
+  const by = { cap, vc };
+  const outright = cap >= toWin ? "cap" : vc >= toWin ? "vc" : "";
   const retained = !outright && holder && by[holder] >= toRetain;
-  return { sco, eng, available, toWin, toRetain, holder, sessions, winner: outright || (retained ? holder : ""), retained: Boolean(retained) };
+  return { cap, vc, available, toWin, toRetain, holder, sessions, winner: outright || (retained ? holder : ""), retained: Boolean(retained) };
 }
 
 // 3.5 -> "3½", 0.5 -> "½", 4 -> "4"
@@ -121,8 +121,8 @@ export function publicCup(cup) {
       id: s.id, title: s.title, format: s.format, group: groupOf(s),
       matches: s.matches.map((m) => ({
         time: m.time, result: m.result, margin: m.margin, status: m.status,
-        sco: m.sco.filter(Boolean).map((name) => ({ name, hcp: hcp.get(name) ?? "" })),
-        eng: m.eng.filter(Boolean).map((name) => ({ name, hcp: hcp.get(name) ?? "" })),
+        cap: m.cap.filter(Boolean).map((name) => ({ name, hcp: hcp.get(name) ?? "" })),
+        vc: m.vc.filter(Boolean).map((name) => ({ name, hcp: hcp.get(name) ?? "" })),
       })),
     })),
     score: score(cup),

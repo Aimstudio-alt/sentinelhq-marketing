@@ -1,15 +1,15 @@
 // /trips/selkirk-2027/cup/admin/ (rewritten here by vercel.json): entering the Borders Cup scores.
 // No login (the organiser asked for none): anyone with this link can enter scores, so it is never linked from
 // the leaderboard or trip page. Made for a phone on the course.
-//   Before the trip: captains, who plays for Scotland or England (names from the trip's reply list) and handicaps,
+//   Before the trip: captain and vice-captain, who plays in whose team (names from the trip's reply list) and handicaps,
 //   then the players and tee time for each match.
-//   On the day: one tap per result (Scotland won / Halved / England won), with the margin ("3&2") or an in-play note.
+//   On the day: one tap per result (Captain's team won / Halved / Vice-captain's team won), with the margin ("3&2") or an in-play note.
 // POST action=match|teams|session. Every change saves and comes back to the same match.
 
 import { TRIP, esc, fromOurSite, loadReplies, ordered, isGoing } from "./_lib/trip.js";
 import { CUP_PATH, TEAMS, loadCup, updateCup, score, pts, groupOf } from "./_lib/cup.js";
 
-const RESULTS = { sco: "Scotland won", half: "Halved", eng: "England won" };
+const RESULTS = { cap: "Captain's team won", half: "Halved", vc: "Vice-captain's team won" };
 const text = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().replace(/\s+/g, " ").slice(0, max);
 
 export default async function handler(req, res) {
@@ -31,7 +31,7 @@ export default async function handler(req, res) {
           // Matches that go out together share one tee time.
           const g = groupOf(s), first = i - (i % g);
           for (let k = first; k < first + g && k < s.matches.length; k++) s.matches[k].time = text(b.time, 10);
-          for (const t of ["sco", "eng"]) m[t] = Array.from({ length: s.size }, (_, k) => text(b[`${t}${k}`], 80));
+          for (const t of ["cap", "vc"]) m[t] = Array.from({ length: s.size }, (_, k) => text(b[`${t}${k}`], 80));
           m.margin = text(b.margin, 20);
           m.status = text(b.status, 40);
           const r = String(b.result || "keep");
@@ -42,7 +42,7 @@ export default async function handler(req, res) {
         });
       } else if (action === "teams") {
         await updateCup((cup) => {
-          cup.captains = { sco: text(b.captain_sco, 80), eng: text(b.captain_eng, 80) };
+          cup.captains = { cap: text(b.captain_cap, 80), vc: text(b.captain_vc, 80) };
           cup.holder = TEAMS[b.holder] ? String(b.holder) : "";
           const players = [];
           for (let k = 0; k < Math.min(Number(b.count) || 0, 60); k++) {
@@ -97,18 +97,18 @@ export default async function handler(req, res) {
   <div class="mhead"><b>Match ${i + 1}</b><label>${groupOf(s) > 1 ? "Group tee time" : "Tee time"} <input name="time" value="${esc(m.time)}" placeholder="9:30" inputmode="numeric" size="6"></label>
     <span class="now">${m.result ? esc(RESULTS[m.result]) + (m.margin ? " " + esc(m.margin) : "") : m.status ? "In play: " + esc(m.status) : "Not played yet"}</span></div>
   <div class="sides">
-    <div>${m.sco.map((n, k) => pick("sco", `sco${k}`, n)).join("")}</div>
+    <div>${m.cap.map((n, k) => pick("cap", `cap${k}`, n)).join("")}</div>
     <span class="vs">v</span>
-    <div>${m.eng.map((n, k) => pick("eng", `eng${k}`, n)).join("")}</div>
+    <div>${m.vc.map((n, k) => pick("vc", `vc${k}`, n)).join("")}</div>
   </div>
   <div class="notes">
     <label>Margin <input name="margin" value="${esc(m.margin)}" placeholder="3&amp;2, 1 UP" size="8"></label>
     <label>In play <input name="status" value="${esc(m.status)}" placeholder="2 up thru 9" size="12"></label>
   </div>
   <div class="results">
-    <button name="result" value="sco" class="big sco${m.result === "sco" ? " on" : ""}">Scotland won</button>
+    <button name="result" value="cap" class="big cap${m.result === "cap" ? " on" : ""}">Captain's team won</button>
     <button name="result" value="half" class="big half${m.result === "half" ? " on" : ""}">Halved</button>
-    <button name="result" value="eng" class="big eng${m.result === "eng" ? " on" : ""}">England won</button>
+    <button name="result" value="vc" class="big vc${m.result === "vc" ? " on" : ""}">Vice-captain's team won</button>
   </div>
   <div class="small-actions"><button name="result" value="keep" class="plain">Save players, time and notes</button>${m.result ? '<button name="result" value="none" class="plain">Clear result</button>' : ""}</div>
 </form>`;
@@ -116,7 +116,7 @@ export default async function handler(req, res) {
   const sessionBlock = (s, i) => {
     const t = sc.sessions[i];
     return `<section class="session" id="${s.id}">
-  <h2>${esc(s.title)}${s.format ? ` <small>${esc(s.format)}</small>` : ""} <span class="st"><span class="sco">${pts(t.sco) || 0}</span> : <span class="eng">${pts(t.eng) || 0}</span></span></h2>
+  <h2>${esc(s.title)}${s.format ? ` <small>${esc(s.format)}</small>` : ""} <span class="st"><span class="cap">${pts(t.cap) || 0}</span> : <span class="vc">${pts(t.vc) || 0}</span></span></h2>
   ${s.matches.map((m, k) => matchForm(s, m, k)).join("")}
   <details class="rename"><summary>Rename this session</summary>
     <form method="post"><input type="hidden" name="action" value="session"><input type="hidden" name="session" value="${s.id}">
@@ -140,29 +140,29 @@ export default async function handler(req, res) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><title>Scores: ${esc(TRIP.title)}</title>
 <style>
-  :root{--ink:#1F252C;--muted:#56616D;--line:#DDE3E9;--soft:#F3F5F7;--sco:#0B4EA2;--eng:#C8102E;--half:#5b5652}
+  :root{--ink:#1F252C;--muted:#56616D;--line:#DDE3E9;--soft:#F3F5F7;--cap:#0B4EA2;--vc:#C8102E;--half:#5b5652}
   *{box-sizing:border-box} body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--soft)}
   main{max-width:760px;margin:0 auto;padding:16px 12px 64px}
   h1{font-size:22px;margin:0 0 4px} h2{font-size:19px;margin:28px 0 10px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap} h2 small{color:var(--muted);font-weight:400;font-size:15px}
   p{margin:0 0 8px;color:var(--muted)} a{color:var(--ink)}
-  .sco{color:var(--sco)} .eng{color:var(--eng)} .st{margin-left:auto;font-variant-numeric:tabular-nums}
+  .cap{color:var(--cap)} .vc{color:var(--vc)} .st{margin-left:auto;font-variant-numeric:tabular-nums}
   .total{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:#fff;border-radius:12px;padding:12px 16px;margin:12px 0;text-align:center}
   .total b{display:block;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums} .total span{font-size:14px;color:var(--muted)}
   .done{background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:10px 14px;border-radius:8px}
   .match{background:#fff;border-radius:12px;padding:12px;margin:0 0 12px;border-left:6px solid var(--line);scroll-margin-top:12px}
-  .match.r-sco{border-left-color:var(--sco)} .match.r-eng{border-left-color:var(--eng)} .match.r-half{border-left-color:var(--half)}
+  .match.r-cap{border-left-color:var(--cap)} .match.r-vc{border-left-color:var(--vc)} .match.r-half{border-left-color:var(--half)}
   .match:target{box-shadow:0 0 0 3px #facc15}
   .mhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:8px} .mhead label{font-size:14px;color:var(--muted)}
   .now{margin-left:auto;font-size:14px;font-weight:600}
   .sides{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center} .vs{color:var(--muted)}
   .sides div{display:flex;flex-direction:column;gap:6px}
   select,input{font:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;min-width:0;max-width:100%}
-  select.sco{border-color:#9db8dc} select.eng{border-color:#e8a2ad}
+  select.cap{border-color:#9db8dc} select.vc{border-color:#e8a2ad}
   .notes{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 0} .notes label{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px}
   .results{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
   button{font:inherit;cursor:pointer} .big{border:2px solid;border-radius:10px;padding:14px 6px;font-weight:600;background:#fff;min-height:52px}
-  .big.sco{border-color:var(--sco);color:var(--sco)} .big.eng{border-color:var(--eng);color:var(--eng)} .big.half{border-color:var(--half);color:var(--half)}
-  .big.on{color:#fff} .big.sco.on{background:var(--sco)} .big.eng.on{background:var(--eng)} .big.half.on{background:var(--half)}
+  .big.cap{border-color:var(--cap);color:var(--cap)} .big.vc{border-color:var(--vc);color:var(--vc)} .big.half{border-color:var(--half);color:var(--half)}
+  .big.on{color:#fff} .big.cap.on{background:var(--cap)} .big.vc.on{background:var(--vc)} .big.half.on{background:var(--half)}
   .small-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
   .plain{background:none;border:0;padding:4px 0;color:var(--muted);text-decoration:underline;font-size:14px}
   .rename{margin:-4px 0 0;font-size:14px;color:var(--muted)} .rename form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
@@ -181,10 +181,10 @@ export default async function handler(req, res) {
 ${done}
 <h1>${esc(TRIP.title)}: scores</h1>
 <p><a href="${esc(CUP_PATH)}">Open the leaderboard</a> &nbsp; <a href="${esc(TRIP.path)}admin/">Trip admin</a></p>
-<div class="total"><div class="sco"><b>${pts(sc.sco) || 0}</b><span>Scotland</span></div><span>${pts(sc.toWin)} to win${sc.holder ? `<br>${TEAMS[sc.holder].name} keep it on ${pts(sc.toRetain)}` : ""}</span><div class="eng"><b>${pts(sc.eng) || 0}</b><span>England</span></div></div>
-<details id="teams"${cup.players.length ? "" : " open"}><summary><b>Teams and captains</b> <small>(Scotland ${count("sco")}, England ${count("eng")})</small></summary>
+<div class="total"><div class="cap"><b>${pts(sc.cap) || 0}</b><span>Captain${cup.captains.cap ? ": " + esc(cup.captains.cap) : ""}</span></div><span>${pts(sc.toWin)} to win${sc.holder ? `<br>${TEAMS[sc.holder].name} keeps it on ${pts(sc.toRetain)}` : ""}</span><div class="vc"><b>${pts(sc.vc) || 0}</b><span>Vice-captain${cup.captains.vc ? ": " + esc(cup.captains.vc) : ""}</span></div></div>
+<details id="teams"${cup.players.length ? "" : " open"}><summary><b>Teams, captain and vice-captain</b> <small>(Captain ${count("cap")}, Vice-captain ${count("vc")})</small></summary>
 <form method="post" class="teams"><input type="hidden" name="action" value="teams"><input type="hidden" name="count" value="${rows.length}">
-  <div class="caps"><label class="sco">Scotland captain<input name="captain_sco" value="${esc(cup.captains.sco)}" maxlength="80"></label><label class="eng">England captain<input name="captain_eng" value="${esc(cup.captains.eng)}" maxlength="80"></label></div>
+  <div class="caps"><label class="cap">Captain<input name="captain_cap" value="${esc(cup.captains.cap)}" maxlength="80"></label><label class="vc">Vice-captain<input name="captain_vc" value="${esc(cup.captains.vc)}" maxlength="80"></label></div>
   <label class="holder">Holders (keep the Cup on a tie)<select name="holder"><option value="">None: first year, a tie is shared</option>${Object.entries(TEAMS).map(([id, t]) => `<option value="${id}"${cup.holder === id ? " selected" : ""}>${t.name}</option>`).join("")}</select></label>
   <p>Put each golfer in a team. The players for each match are then chosen from these lists. Handicap is optional.</p>
   <table><thead><tr><th>Golfer</th><th>Team</th><th>Hcp</th></tr></thead><tbody>${rows.map(teamRow).join("")}</tbody></table>
