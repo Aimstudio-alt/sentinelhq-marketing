@@ -1,11 +1,12 @@
 // /trips/selkirk-2027/cup/admin/ (rewritten here by vercel.json): entering the Borders Cup scores.
-// Same login as the trip admin (any username, password TRIP_ADMIN_PASSWORD). Made for a phone on the course.
+// No login (the organiser asked for none): anyone with this link can enter scores, so it is never linked from
+// the leaderboard or trip page. Made for a phone on the course.
 //   Before the trip: captains, who plays for Scotland or England (names from the trip's reply list) and handicaps,
 //   then the players and tee time for each match.
 //   On the day: one tap per result (Scotland won / Halved / England won), with the margin ("3&2") or an in-play note.
 // POST action=match|teams|session. Every change saves and comes back to the same match.
 
-import { TRIP, esc, authorised, fromOurSite, loadReplies, ordered, isGoing } from "./_lib/trip.js";
+import { TRIP, esc, fromOurSite, loadReplies, ordered, isGoing } from "./_lib/trip.js";
 import { CUP_PATH, TEAMS, loadCup, updateCup, score, pts, groupOf } from "./_lib/cup.js";
 
 const RESULTS = { sco: "Scotland won", half: "Halved", eng: "England won" };
@@ -14,11 +15,6 @@ const text = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").
 export default async function handler(req, res) {
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   res.setHeader("Cache-Control", "no-store");
-  if (!authorised(req)) {
-    res.setHeader("WWW-Authenticate", 'Basic realm="Borders Cup admin", charset="UTF-8"');
-    return res.status(401).send("Please log in.");
-  }
-
   if (req.method === "POST") {
     if (!fromOurSite(req, "cup admin")) return res.status(403).send("Forbidden.");
     const b = typeof req.body === "object" && req.body ? req.body : {};
