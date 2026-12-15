@@ -178,9 +178,11 @@
     var v = $("verdict"), live = 0, played = 0;
     cup.sessions.forEach(function (x) { x.matches.forEach(function (m) { if (m.result) played++; else if (m.status) live++; }); });
     v.className = "verdict" + (s.winner ? " won-" + s.winner : "");
-    if (s.winner) v.textContent = NAMES[s.winner] + " win The Borders Cup 2027!";
+    if (s.winner && s.retained) v.textContent = NAMES[s.winner] + " keep The Borders Cup! As holders, " + pts(s.toRetain) + " points is enough.";
+    else if (s.winner) v.textContent = NAMES[s.winner] + " win The Borders Cup 2027!";
     else if (played === s.available && s.sco === s.eng) v.textContent = "All square at " + pts(s.sco) + " each: the Cup is shared.";
-    else v.innerHTML = "<b>" + pts(s.toWin) + "</b> points wins the Cup &middot; " + s.available + " matches" +
+    else v.innerHTML = "<b>" + pts(s.toWin) + "</b> points wins the Cup" +
+      (s.holder ? " &middot; " + NAMES[s.holder] + " (holders) keep it with <b>" + pts(s.toRetain) + "</b>" : "") + " &middot; " + s.available + " matches" +
       (played ? " &middot; " + played + " finished" : "") + (live ? " &middot; <b>" + live + " in play</b>" : "");
 
     $("sessions").innerHTML = cup.sessions.map(function (x, i) {

@@ -45,6 +45,7 @@ export default async function handler(req, res) {
       } else if (action === "teams") {
         await updateCup((cup) => {
           cup.captains = { sco: text(b.captain_sco, 80), eng: text(b.captain_eng, 80) };
+          cup.holder = TEAMS[b.holder] ? String(b.holder) : "";
           const players = [];
           for (let k = 0; k < Math.min(Number(b.count) || 0, 60); k++) {
             const name = text(b[`name${k}`], 80), team = String(b[`team${k}`] || "");
@@ -170,6 +171,7 @@ export default async function handler(req, res) {
   .teams table{width:100%;border-collapse:collapse} .teams td{padding:5px 4px;border-bottom:1px solid var(--line)}
   .teams th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:4px}
   .caps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px} .caps label{display:flex;flex-direction:column;font-size:14px;color:var(--muted);gap:4px}
+  .holder{display:flex;flex-direction:column;font-size:14px;color:var(--muted);gap:4px;margin-bottom:12px}
   .save{background:var(--ink);color:#fff;border:0;border-radius:999px;padding:12px 22px;margin-top:12px;font-weight:600}
   details>summary{cursor:pointer}
   /* First button in each match form, so pressing Enter in a box saves without picking a winner. */
@@ -179,10 +181,11 @@ export default async function handler(req, res) {
 ${done}
 <h1>${esc(TRIP.title)}: scores</h1>
 <p><a href="${esc(CUP_PATH)}">Open the leaderboard</a> &nbsp; <a href="${esc(TRIP.path)}admin/">Trip admin</a></p>
-<div class="total"><div class="sco"><b>${pts(sc.sco) || 0}</b><span>Scotland</span></div><span>${pts(sc.toWin)} to win</span><div class="eng"><b>${pts(sc.eng) || 0}</b><span>England</span></div></div>
+<div class="total"><div class="sco"><b>${pts(sc.sco) || 0}</b><span>Scotland</span></div><span>${pts(sc.toWin)} to win${sc.holder ? `<br>${TEAMS[sc.holder].name} keep it on ${pts(sc.toRetain)}` : ""}</span><div class="eng"><b>${pts(sc.eng) || 0}</b><span>England</span></div></div>
 <details id="teams"${cup.players.length ? "" : " open"}><summary><b>Teams and captains</b> <small>(Scotland ${count("sco")}, England ${count("eng")})</small></summary>
 <form method="post" class="teams"><input type="hidden" name="action" value="teams"><input type="hidden" name="count" value="${rows.length}">
   <div class="caps"><label class="sco">Scotland captain<input name="captain_sco" value="${esc(cup.captains.sco)}" maxlength="80"></label><label class="eng">England captain<input name="captain_eng" value="${esc(cup.captains.eng)}" maxlength="80"></label></div>
+  <label class="holder">Holders (keep the Cup on a tie)<select name="holder"><option value="">None: first year, a tie is shared</option>${Object.entries(TEAMS).map(([id, t]) => `<option value="${id}"${cup.holder === id ? " selected" : ""}>${t.name}</option>`).join("")}</select></label>
   <p>Put each golfer in a team. The players for each match are then chosen from these lists. Handicap is optional.</p>
   <table><thead><tr><th>Golfer</th><th>Team</th><th>Hcp</th></tr></thead><tbody>${rows.map(teamRow).join("")}</tbody></table>
   <button class="save">Save teams</button>

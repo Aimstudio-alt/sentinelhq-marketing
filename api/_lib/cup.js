@@ -1,5 +1,6 @@
 // The Borders Cup 2027 leaderboard: Scotland v England, three sessions (Friday pairs, Saturday pairs,
-// Sunday singles), one point a match, a half each for a halved match.
+// Sunday singles), one point a match, a half each for a halved match. Half the points plus a half wins
+// outright; on a tie the holders (last year's winners, if set) keep the Cup, as in the Ryder Cup.
 // Used by api/trip-cup.js (the public JSON the leaderboard page reads) and api/trip-cup-admin.js (entering scores).
 //
 // Stored as one private JSON file in the same Blob store as the trip replies (CUP_BLOB_PATH), separate from
@@ -23,6 +24,7 @@ const session = (id, title, format, size, count) => ({ id, title, format, size, 
 // A fresh cup: 4 pairs matches on Friday and Saturday, 8 singles on Sunday (16 points, 8½ to win).
 export const emptyCup = () => ({
   captains: { sco: "", eng: "" },
+  holder: "", // "sco" | "eng" | "": who holds the Cup (keeps it on a tie). None in the first year, when a tie is shared.
   players: [], // [{ name, team: "sco"|"eng", hcp: "" }]
   sessions: [
     session("fri", "Friday", "Pairs", 2, 4),
@@ -82,7 +84,9 @@ export const pointsFor = (m) => ({
   eng: m.result === "eng" ? 1 : m.result === "half" ? 0.5 : 0,
 });
 
-// Totals overall and per session, the points on offer and the target to win outright.
+// Totals overall and per session, the points on offer, the target to win outright and to retain.
+// winner: who has the Cup for certain (won outright, or the holders have reached half and can't be passed);
+// retained is true when that's the holders keeping it on a tie or better.
 export function score(cup) {
   const sessions = cup.sessions.map((s) => {
     const t = { sco: 0, eng: 0 };
@@ -91,8 +95,12 @@ export function score(cup) {
   });
   const sco = sessions.reduce((a, s) => a + s.sco, 0), eng = sessions.reduce((a, s) => a + s.eng, 0);
   const available = sessions.reduce((a, s) => a + s.total, 0);
-  const toWin = available / 2 + 0.5;
-  return { sco, eng, available, toWin, sessions, winner: sco >= toWin ? "sco" : eng >= toWin ? "eng" : "" };
+  const toWin = available / 2 + 0.5, toRetain = available / 2;
+  const holder = TEAMS[cup.holder] ? cup.holder : "";
+  const by = { sco, eng };
+  const outright = sco >= toWin ? "sco" : eng >= toWin ? "eng" : "";
+  const retained = !outright && holder && by[holder] >= toRetain;
+  return { sco, eng, available, toWin, toRetain, holder, sessions, winner: outright || (retained ? holder : ""), retained: Boolean(retained) };
 }
 
 // 3.5 -> "3½", 0.5 -> "½", 4 -> "4"
@@ -105,6 +113,7 @@ export function publicCup(cup) {
     title: TRIP.title,
     teams: TEAMS,
     captains: cup.captains,
+    holder: TEAMS[cup.holder] ? cup.holder : "",
     sessions: cup.sessions.map((s) => ({
       id: s.id, title: s.title, format: s.format,
       matches: s.matches.map((m) => ({
