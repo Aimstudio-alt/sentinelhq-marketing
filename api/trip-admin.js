@@ -6,17 +6,10 @@
 // sends NO emails (for people sorted out outside the form, e.g. already paid).
 // Login: the browser's password box (any username, password TRIP_ADMIN_PASSWORD).
 
-import { TRIP, esc, same, loadReplies, loadDeposits, merge, isGoing, updateReply, addReply, payRef } from "./_lib/trip.js";
+import { TRIP, esc, authorised, fromOurSite, loadReplies, loadDeposits, merge, isGoing, updateReply, addReply, payRef } from "./_lib/trip.js";
 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }) : "");
 const stamp = (iso) => (iso ? new Date(iso).toISOString().replace("T", " ").slice(0, 16) + " UTC" : "");
-
-function authorised(req) {
-  const m = /^Basic\s+(.+)$/i.exec(req.headers.authorization || "");
-  if (!m || !process.env.TRIP_ADMIN_PASSWORD) return false;
-  const pass = Buffer.from(m[1], "base64").toString("utf8").split(":").slice(1).join(":");
-  return same(pass, process.env.TRIP_ADMIN_PASSWORD);
-}
 
 const csvCell = (v) => (/[",\r\n]/.test(String(v ?? "")) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ""));
 
@@ -30,14 +23,7 @@ export default async function handler(req, res) {
 
   const back = (msg) => { res.setHeader("Location", `${TRIP.path}admin/?done=${encodeURIComponent(msg)}`); return res.status(303).send(""); };
   if (req.method === "POST") {
-    // A form posted from another site would carry the browser's saved login, so only accept our own.
-    const origin = req.headers.origin, hosts = [req.headers.host, req.headers["x-forwarded-host"]].filter(Boolean);
-    let from = "";
-    try { from = origin && origin !== "null" ? new URL(origin).host : ""; } catch { from = "?"; }
-    if (from && !hosts.includes(from)) {
-      console.error("trip admin: refused post from", origin, "host", hosts.join(", "));
-      return res.status(403).send("Forbidden.");
-    }
+    if (!fromOurSite(req, "trip admin")) return res.status(403).send("Forbidden.");
     const b = typeof req.body === "object" && req.body ? req.body : {};
     const action = String(b.action || ""), email = String(b.email || "").toLowerCase();
     if (action === "add") {

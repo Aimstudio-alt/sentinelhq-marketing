@@ -17,6 +17,12 @@
     },
     "api/trip-admin.js": {
       "maxDuration": 15
+    },
+    "api/trip-cup.js": {
+      "maxDuration": 15
+    },
+    "api/trip-cup-admin.js": {
+      "maxDuration": 15
     }
   },
   "redirects": [
@@ -79,6 +85,14 @@
     {
       "source": "/trips/selkirk-2027/admin/",
       "destination": "/api/trip-admin"
+    },
+    {
+      "source": "/trips/selkirk-2027/cup/admin",
+      "destination": "/api/trip-cup-admin"
+    },
+    {
+      "source": "/trips/selkirk-2027/cup/admin/",
+      "destination": "/api/trip-cup-admin"
     }
   ],
   "headers": [

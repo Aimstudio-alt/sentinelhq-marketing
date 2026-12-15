@@ -36,6 +36,25 @@ export function same(a, b) {
   return crypto.timingSafeEqual(x, y) && String(a ?? "") !== "";
 }
 
+/* ── Admin login (trip admin and cup admin) ─────────── */
+
+// The browser's password box: any username, password TRIP_ADMIN_PASSWORD.
+export function authorised(req) {
+  const m = /^Basic\s+(.+)$/i.exec(req.headers.authorization || "");
+  if (!m || !process.env.TRIP_ADMIN_PASSWORD) return false;
+  const pass = Buffer.from(m[1], "base64").toString("utf8").split(":").slice(1).join(":");
+  return same(pass, process.env.TRIP_ADMIN_PASSWORD);
+}
+
+// A form posted from another site would carry the browser's saved login, so only accept our own.
+export function fromOurSite(req, label) {
+  const origin = req.headers.origin, hosts = [req.headers.host, req.headers["x-forwarded-host"]].filter(Boolean);
+  let from = "";
+  try { from = origin && origin !== "null" ? new URL(origin).host : ""; } catch { from = "?"; }
+  if (from && !hosts.includes(from)) { console.error(`${label}: refused post from`, origin, "host", hosts.join(", ")); return false; }
+  return true;
+}
+
 /* ── Replies ─────────────────────────────────────────── */
 
 // Returns { all, etag }: all is { email: reply }, etag is null when the file doesn't exist yet.

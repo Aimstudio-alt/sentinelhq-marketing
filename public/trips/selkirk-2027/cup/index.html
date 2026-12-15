@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Private leaderboard for the invite-only trip. Linked only from the trip page; never from the main site or sitemap. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Leaderboard: The Borders Cup 2027</title>
+<meta name="description" content="The Borders Cup 2027 leaderboard: Scotland v England at Woll Golf Course.">
+<meta name="theme-color" content="#1E3A2F">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/newsreader-latin-300-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/hanken-grotesk-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face{font-family:"Newsreader";font-style:normal;font-weight:300;font-display:swap;src:url(/fonts/newsreader-latin-300-normal.woff2) format("woff2")}
+  @font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/hanken-grotesk-latin-400-normal.woff2) format("woff2")}
+  @font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/hanken-grotesk-latin-500-normal.woff2) format("woff2")}
+  :root{
+    --green:#1E3A2F; --gold:#B8893B; --gold-soft:#D9B877; --text:#24211e; --muted:#5b5652;
+    --paper:#F6F4EF; --border:#E2DDD3; --white:#fff;
+    --sco:#0B4EA2; --sco-tint:#E7EEF8; --eng:#C8102E; --eng-tint:#FBE9EC; --half:#6b655f; --half-tint:#EFECE6;
+    --font-head:"Newsreader",Georgia,"Times New Roman",serif; --font-body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:var(--font-body);font-size:16px;line-height:1.5;color:var(--text);background:var(--paper)}
+  :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+  a{color:inherit}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+  /* ── Title band ── */
+  .band{background:var(--green);color:#fff;text-align:center;padding:2.2rem 1rem 5.5rem}
+  .band-kicker{margin:0;font-size:.8rem;letter-spacing:.22em;text-transform:uppercase;color:var(--gold-soft)}
+  h1{font-family:var(--font-head);font-weight:300;font-size:clamp(2.2rem,6vw,3.6rem);line-height:1.05;margin:.35rem 0 .5rem;letter-spacing:-.01em}
+  .band-sub{margin:0;color:rgba(255,255,255,.8);font-size:.95rem}
+  .rule{width:64px;height:3px;background:var(--gold);border:0;margin:1rem auto 0}
+
+  /* ── Scoreboard ── */
+  .wrap{max-width:1280px;margin:0 auto;padding:0 1rem}
+  .board{margin:-4rem auto 0;max-width:820px;background:var(--white);border-radius:6px;box-shadow:0 18px 40px rgba(28,18,20,.16);overflow:hidden;position:relative}
+  .teams{display:grid;grid-template-columns:1fr auto 1fr}
+  .team{padding:1.4rem 1rem 1.2rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.35rem}
+  .team.sco{background:var(--sco);color:#fff}
+  .team.eng{background:var(--white);color:var(--eng);border-left:1px solid var(--border)}
+  .flag{width:54px;height:36px;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.25);display:block}
+  .team-name{font-family:var(--font-head);font-size:clamp(1.3rem,3.4vw,1.8rem);font-weight:300;line-height:1.1;margin:0}
+  .team-score{font-family:var(--font-head);font-weight:300;font-size:clamp(3.6rem,12vw,6rem);line-height:1;font-variant-numeric:tabular-nums;margin:.1rem 0}
+  .captain{font-size:.85rem;opacity:.85;margin:0;min-height:1.3em}
+  .mid{display:flex;align-items:center;justify-content:center;padding:0 .6rem;background:var(--paper);color:var(--muted);font-family:var(--font-head);font-size:1.3rem}
+  .verdict{margin:0;padding:.8rem 1rem;text-align:center;border-top:1px solid var(--border);font-size:.95rem;color:var(--muted)}
+  .verdict b{color:var(--text);font-weight:500}
+  .verdict.won-sco{background:var(--sco);color:#fff;font-weight:500;font-size:1.1rem} .verdict.won-eng{background:var(--eng);color:#fff;font-weight:500;font-size:1.1rem}
+  .progress{display:flex;height:8px;background:var(--border)}
+  .progress i{display:block;height:100%;transition:width .6s ease}
+  .progress .p-sco{background:var(--sco)} .progress .p-eng{background:var(--eng);margin-left:auto}
+
+  /* ── Sessions ── */
+  .sessions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:1.25rem;margin:2.5rem 0 2rem;align-items:start}
+  .session{background:var(--white);border:1px solid var(--border);border-top:4px solid var(--gold);border-radius:4px;overflow:hidden}
+  .s-head{display:flex;align-items:baseline;gap:.6rem;padding:.9rem 1rem .7rem;border-bottom:1px solid var(--border)}
+  .s-head h2{font-family:var(--font-head);font-weight:300;font-size:1.5rem;margin:0;color:var(--green);line-height:1.1}
+  .s-format{font-size:.85rem;color:var(--muted)}
+  .s-score{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+  .s-score .sco{color:var(--sco)} .s-score .eng{color:var(--eng)} .s-score .dash{color:var(--muted);padding:0 .2rem}
+  .matches{list-style:none;margin:0;padding:0}
+  .match{display:grid;grid-template-columns:1fr 5.6rem 1fr;align-items:center;border-bottom:1px solid var(--border);min-height:3.6rem}
+  .match:last-child{border-bottom:0}
+  .side{padding:.55rem .7rem;font-size:.92rem;line-height:1.3;min-width:0}
+  .side.sco{text-align:left} .side.eng{text-align:right}
+  .side span{display:block;overflow-wrap:anywhere}
+  .side small{color:var(--muted);font-size:.78rem;margin-left:.25rem}
+  .side.tbd{color:var(--muted);font-style:italic;font-size:.85rem}
+  .match.w-sco .side.sco{background:var(--sco-tint);font-weight:500;color:var(--sco)}
+  .match.w-eng .side.eng{background:var(--eng-tint);font-weight:500;color:var(--eng)}
+  .match.w-half .side{background:var(--half-tint)}
+  .match.w-sco .side.sco,.match.w-eng .side.eng,.match.w-half .side{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+  .res{text-align:center;padding:.4rem .25rem;display:flex;flex-direction:column;align-items:center;gap:.15rem}
+  .pill{display:inline-block;min-width:4.4rem;padding:.3rem .5rem;border-radius:999px;font-weight:500;font-size:.9rem;line-height:1.2;font-variant-numeric:tabular-nums}
+  .pill.sco{background:var(--sco);color:#fff} .pill.eng{background:var(--eng);color:#fff} .pill.half{background:var(--half);color:#fff}
+  .pill.live{background:#FFF6E0;color:#7a5200;border:1px solid var(--gold-soft);font-size:.8rem}
+  .pill.todo{color:var(--muted);font-weight:400;font-size:.85rem;min-width:0}
+  .time{font-size:.75rem;color:var(--muted)}
+  .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d97706;margin-right:.3rem;vertical-align:1px;animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.25}}
+  @media (prefers-reduced-motion:reduce){.live-dot{animation:none}.progress i{transition:none}}
+
+  .note{max-width:820px;margin:2.5rem auto;text-align:center;color:var(--muted)}
+  .foot{padding:1.5rem 1rem 2.5rem;text-align:center;font-size:.88rem;color:var(--muted)}
+  .foot a{color:#8A5F1C}
+  @media (max-width:480px){
+    .band{padding-bottom:5rem} .team{padding:1.1rem .5rem 1rem} .flag{width:44px;height:29px}
+    .match{grid-template-columns:1fr 4.9rem 1fr} .side{padding:.5rem .5rem;font-size:.86rem} .pill{min-width:3.9rem;font-size:.84rem}
+  }
+  /* A big screen in the clubhouse: three sessions side by side, like the board. */
+  @media (min-width:1240px){.sessions{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <p class="band-kicker">Scotland v England</p>
+  <h1>The Borders Cup 2027</h1>
+  <p class="band-sub">Woll Golf Course, New Woll Estate, Selkirk</p>
+  <hr class="rule">
+</header>
+
+<main class="wrap">
+  <section class="board" aria-labelledby="total-heading">
+    <h2 id="total-heading" class="sr-only">Total score</h2>
+    <div class="teams">
+      <div class="team sco">
+        <svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#0B4EA2"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="7"/></svg>
+        <p class="team-name">Scotland</p>
+        <p class="team-score" id="score-sco">0</p>
+        <p class="captain" id="cap-sco"></p>
+      </div>
+      <div class="mid" aria-hidden="true">v</div>
+      <div class="team eng">
+        <svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#fff"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg>
+        <p class="team-name">England</p>
+        <p class="team-score" id="score-eng">0</p>
+        <p class="captain" id="cap-eng"></p>
+      </div>
+    </div>
+    <div class="progress" aria-hidden="true"><i class="p-sco" id="bar-sco" style="width:0"></i><i class="p-eng" id="bar-eng" style="width:0"></i></div>
+    <p class="verdict" id="verdict" aria-live="polite">Loading the scores…</p>
+  </section>
+
+  <div class="sessions" id="sessions"></div>
+  <noscript><p class="note">The leaderboard needs JavaScript to load the scores.</p></noscript>
+</main>
+
+<footer class="foot">
+  <span id="updated"></span> The scores refresh every minute. <a href="/trips/selkirk-2027/">Back to the trip page</a>
+</footer>
+
+<script>
+(function () {
+  var API = "/api/trip-cup/";
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var pts = function (n) { return n % 1 ? (Math.floor(n) || "") + "½" : String(n); };
+  var NAMES = { sco: "Scotland", eng: "England" };
+
+  function side(team, players) {
+    if (!players.length) return '<div class="side ' + team + ' tbd">To be drawn</div>';
+    return '<div class="side ' + team + '">' + players.map(function (p) {
+      return "<span>" + esc(p.name) + (p.hcp !== "" ? "<small>" + esc(p.hcp) + "</small>" : "") + "</span>";
+    }).join("") + "</div>";
+  }
+
+  function result(m) {
+    if (m.result === "half") return '<span class="pill half">' + esc(m.margin || "A/S") + "</span>";
+    if (m.result) return '<span class="pill ' + m.result + '" title="' + NAMES[m.result] + ' won">' + esc(m.margin || "Won") + "</span>";
+    if (m.status) return '<span class="pill live"><span class="live-dot"></span>' + esc(m.status) + "</span>";
+    return '<span class="pill todo">' + (m.time ? esc(m.time) : "v") + "</span>";
+  }
+
+  function label(m) {
+    var a = m.sco.map(function (p) { return p.name; }).join(" and ") || "To be drawn";
+    var b = m.eng.map(function (p) { return p.name; }).join(" and ") || "To be drawn";
+    var r = m.result === "half" ? "halved" : m.result ? NAMES[m.result] + " won " + (m.margin || "") : m.status ? "in play, " + m.status : "not started";
+    return a + " v " + b + ": " + r;
+  }
+
+  function render(cup) {
+    var s = cup.score;
+    $("score-sco").textContent = pts(s.sco) || "0";
+    $("score-eng").textContent = pts(s.eng) || "0";
+    $("cap-sco").textContent = cup.captains.sco ? "Captain: " + cup.captains.sco : "";
+    $("cap-eng").textContent = cup.captains.eng ? "Captain: " + cup.captains.eng : "";
+    $("bar-sco").style.width = (100 * s.sco / s.available) + "%";
+    $("bar-eng").style.width = (100 * s.eng / s.available) + "%";
+
+    var v = $("verdict"), live = 0, played = 0;
+    cup.sessions.forEach(function (x) { x.matches.forEach(function (m) { if (m.result) played++; else if (m.status) live++; }); });
+    v.className = "verdict" + (s.winner ? " won-" + s.winner : "");
+    if (s.winner) v.textContent = NAMES[s.winner] + " win The Borders Cup 2027!";
+    else if (played === s.available && s.sco === s.eng) v.textContent = "All square at " + pts(s.sco) + " each: the Cup is shared.";
+    else v.innerHTML = "<b>" + pts(s.toWin) + "</b> points wins the Cup &middot; " + s.available + " matches" +
+      (played ? " &middot; " + played + " finished" : "") + (live ? " &middot; <b>" + live + " in play</b>" : "");
+
+    $("sessions").innerHTML = cup.sessions.map(function (x, i) {
+      var t = s.sessions[i];
+      return '<section class="session" aria-labelledby="h-' + x.id + '"><div class="s-head"><h2 id="h-' + x.id + '">' + esc(x.title) + "</h2>" +
+        (x.format ? '<span class="s-format">' + esc(x.format) + "</span>" : "") +
+        '<span class="s-score" aria-label="Session score: Scotland ' + pts(t.sco) + ", England " + pts(t.eng) + '"><span class="sco">' + (pts(t.sco) || "0") +
+        '</span><span class="dash">:</span><span class="eng">' + (pts(t.eng) || "0") + "</span></span></div>" +
+        '<ol class="matches">' + x.matches.map(function (m) {
+          return '<li class="match' + (m.result ? " w-" + m.result : "") + '" aria-label="' + esc(label(m)) + '">' +
+            side("sco", m.sco) + '<div class="res" aria-hidden="true">' + result(m) + "</div>" + side("eng", m.eng) + "</li>";
+        }).join("") + "</ol></section>";
+    }).join("");
+
+    $("updated").textContent = cup.updated ? "Last result " + new Date(cup.updated).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }) + "." : "";
+  }
+
+  function load() {
+    fetch(API, { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d.ok) render(d.cup); else throw new Error(d.error); })
+      .catch(function () {
+        var v = $("verdict");
+        if (!$("sessions").children.length) v.textContent = "Couldn't load the scores. Trying again in a minute.";
+      });
+  }
+
+  load();
+  setInterval(function () { if (!document.hidden) load(); }, 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+})();
+</script>
+</body>
+</html>
